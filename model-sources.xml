@@ -1,0 +1,11 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ModelSources enabled="true" gpuCacheMB="256" screenError="16" minimumPixels="0.5" maximumInstances="50000">
+  <Asset id="house" path="models/demo/house.gltf" />
+  <Asset id="3ds" path="models/demo/house.3ds" />
+  <Asset id="glb" path="models/demo/house.glb" />
+  <Asset id="b3dm" path="models/demo/house.b3dm" />
+  <Object name="시험 모델 house" asset="house" longitude="127.0" latitude="37" heading="0" scale="1" radius="35" clampToGround="true" />
+  <Object name="시험 모델 3ds" asset="3ds" longitude="127.0003" latitude="37" heading="25" scale="1" radius="35" clampToGround="true" />
+  <Object name="시험 모델 glb" asset="glb" longitude="127.0006" latitude="37" heading="50" scale="1" radius="35" clampToGround="true" />
+  <Object name="시험 모델 b3dm" asset="b3dm" longitude="127.0009" latitude="37" heading="75" scale="1" radius="35" clampToGround="true" />
+</ModelSources>
