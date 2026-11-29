@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ModelSources enabled="true">
+  <Tileset path="tileset.json" clampToGround="true" />
+</ModelSources>
