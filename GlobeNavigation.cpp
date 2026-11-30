@@ -19,6 +19,7 @@ Frame MakeFrame(const Camera &c)
     f.right = geo::unit(geo::cross(f.forward, f.up));
     return f;
 }
+
 bool Pick(const Camera &c, double x, double y, geo::Vec3 &point)
 {
     if (c.width < 1 || c.height < 1)

@@ -13,12 +13,14 @@ namespace
 using Xml = std::unique_ptr<CPLXMLNode, decltype(&CPLDestroyXMLNode)>;
 CPLXMLNode* Root(CPLXMLNode* node, const char* name)
 {
-    while (node && (node->eType != CXT_Element || std::string(node->pszValue) != name)) node = node->psNext;
+    while (node && (node->eType != CXT_Element || std::string(node->pszValue) != name)) 
+        node = node->psNext;
     return node;
 }
 bool Boolean(const char* text, bool fallback)
 {
-    if (!text || !*text) return fallback;
+    if (!text || !*text) 
+        return fallback;
     return _stricmp(text, "true") == 0 || std::string(text) == "1";
 }
 }
@@ -28,11 +30,13 @@ void CGlobeCatalog::Load(int mode)
     const auto path = AppPath(mode == 1 ? "LocalSourcesXml" : mode == 3 ? "OgcSourcesXml" : "TileSourcesXml");
     Xml xml(CPLParseXMLFile(path.c_str()), CPLDestroyXMLNode);
     auto root = Root(xml.get(), "MapSources");
-    if (!root) throw std::runtime_error("Cannot load map source XML: " + path);
+    if (!root) 
+        throw std::runtime_error("Cannot load map source XML: " + path);
     std::vector<GlobeLayerEntry> next;
     for (auto node = root->psChild; node; node = node->psNext)
     {
-        if (node->eType != CXT_Element || std::string(node->pszValue) != "Layer") continue;
+        if (node->eType != CXT_Element || std::string(node->pszValue) != "Layer") 
+            continue;
         GlobeLayerEntry item;
         item.id = CPLGetXMLValue(node, "id", "");
         item.name = CPLGetXMLValue(node, "name", item.id.c_str());
@@ -67,8 +71,11 @@ void CGlobeCatalog::Load(int mode)
         item.source.Add("native",mode==1);
         next.push_back(std::move(item));
     }
-    if(mode==1)AddGlobeNativeShapes(next);
-    layers_.swap(next); mode_=mode; file_=path;
+    if(mode==1)
+        AddGlobeNativeShapes(next);
+    layers_.swap(next);
+    mode_=mode;
+    file_=path;
     Xml base(CPLParseXMLFile(AppPath("BaseMapXml").c_str()),CPLDestroyXMLNode);
     const auto config=Root(base.get(),"BaseMap");
     const std::string altitude=CPLGetXMLValue(config,"AltitudeSource","auto");
@@ -86,6 +93,7 @@ void CGlobeCatalog::Load(int mode)
     }
     SetHeightSource(sourceKind);
 }
+
 void CGlobeCatalog::SetHeightSource(int kind)
 {
     Xml base(CPLParseXMLFile(AppPath("BaseMapXml").c_str()),CPLDestroyXMLNode);
@@ -94,27 +102,61 @@ void CGlobeCatalog::SetHeightSource(int kind)
     heightPath_=kind==2?CPLGetXMLValue(root,"TerrainServer.LayerJson",""):
         kind==1?CPLGetXMLValue(root,"TerrainLocal.LayerJson",AppPath("TerrainLocalJson").c_str()):
         CPLGetXMLValue(root,"Elevation.Path",AppPath("ElevationRoot").c_str());
-    if (kind!=2) heightPath_=ResolveAppPath(heightPath_);
+    if (kind!=2)
+        heightPath_=ResolveAppPath(heightPath_);
     heightDll_=AppPath(kind?"TerrainTilesDll":"TerrainElevationDll");
 }
+
 void CGlobeCatalog::SetVisible(size_t i,bool visible)
 {
-    if(i>=layers_.size())return;
+    if(i>=layers_.size())
+        return;
     layers_[i].visible=visible;
     layers_[i].source.Set("visual",visible);
 }
-void CGlobeCatalog::SetAutoScale(bool enabled){autoScale_=enabled;}
-int CGlobeCatalog::Mode()const{return mode_;}
-int CGlobeCatalog::HeightKind()const{return heightKind_;}
-bool CGlobeCatalog::AutoScale()const{return autoScale_;}
-const std::vector<GlobeLayerEntry>& CGlobeCatalog::Layers()const{return layers_;}
-const std::string& CGlobeCatalog::File()const{return file_;}
+
+void CGlobeCatalog::SetAutoScale(bool enabled)
+{
+    autoScale_=enabled;
+}
+
+int CGlobeCatalog::Mode()const
+{
+    return mode_;
+}
+
+int CGlobeCatalog::HeightKind()const
+{
+    return heightKind_;
+}
+
+bool CGlobeCatalog::AutoScale()const
+{
+    return autoScale_;
+}
+
+const std::vector<GlobeLayerEntry>& CGlobeCatalog::Layers()const
+{
+    return layers_;
+}
+
+const std::string& CGlobeCatalog::File()const
+{
+    return file_;
+}
+
 std::string CGlobeCatalog::Snapshot()const
 {
-    CPLJSONObject root;root.Add("version",1);root.Add("autoScale",autoScale_);
-    root.Add("heightSource",heightPath_);root.Add("heightKind",heightKind_);root.Add("heightDll",heightDll_);
+    CPLJSONObject root;
+    root.Add("version",1);
+    root.Add("autoScale",autoScale_);
+    root.Add("heightSource",heightPath_);
+    root.Add("heightKind",heightKind_);
+    root.Add("heightDll",heightDll_);
     root.Add("baseMapXml",AppPath("BaseMapXml"));
-    CPLJSONArray sources;for(const auto& layer:layers_)sources.Add(layer.source);
+    CPLJSONArray sources;
+    for(const auto& layer:layers_)
+        sources.Add(layer.source);
     root.Add("sources",sources);
     return root.Format(CPLJSONObject::PrettyFormat::Plain);
 }

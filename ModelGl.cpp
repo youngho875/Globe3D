@@ -51,10 +51,12 @@ struct ModelGl::Api
 ModelGl::ModelGl() : api_(new Api)
 {
 }
+
 ModelGl::~ModelGl()
 {
     delete api_;
 }
+
 bool ModelGl::Initialize()
 {
     if (tried_)
@@ -64,7 +66,7 @@ bool ModelGl::Initialize()
 #define LOAD(member, name)                                                                                   \
     a.member = reinterpret_cast<decltype(a.member)>(Function(name));                                         \
     if (!a.member)                                                                                           \
-    return false
+        return false
     LOAD(genBuffers, "glGenBuffers");
     LOAD(deleteBuffers, "glDeleteBuffers");
     LOAD(bindBuffer, "glBindBuffer");
@@ -167,10 +169,12 @@ gl_FragColor=vec4(c.rgb*light,c.a);}
     a.genBuffers(1, &instances_);
     return true;
 }
+
 bool ModelGl::Instanced() const
 {
     return program_ != 0;
 }
+
 void ModelGl::Upload(const CpuModel &source, GpuModel &target)
 {
     Initialize();
@@ -238,6 +242,7 @@ void ModelGl::Upload(const CpuModel &source, GpuModel &target)
         api_->bindBuffer(ElementBuffer, 0);
     }
 }
+
 void ModelGl::Destroy(GpuModel &model)
 {
     for (auto &mesh : model.meshes)
@@ -253,6 +258,7 @@ void ModelGl::Destroy(GpuModel &model)
         glDeleteTextures(1, &texture);
     model = GpuModel();
 }
+
 void ModelGl::Release()
 {
     if (instances_ && api_->deleteBuffers)
@@ -262,6 +268,7 @@ void ModelGl::Release()
     instances_ = program_ = 0;
     tried_ = false;
 }
+
 void ModelGl::Begin(const Matrix &mv, const Matrix &projection)
 {
     Initialize();
@@ -294,6 +301,7 @@ void ModelGl::Begin(const Matrix &mv, const Matrix &projection)
         glColorMaterial(GL_FRONT_AND_BACK, GL_AMBIENT_AND_DIFFUSE);
     }
 }
+
 size_t ModelGl::Draw(const GpuModel &model, const std::vector<Matrix> &placements, Vector eye)
 {
     if (placements.empty())

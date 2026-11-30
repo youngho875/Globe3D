@@ -24,6 +24,7 @@ Vector TransformNormal(const Matrix &matrix, Vector normal)
         Add(Add(Scale(cross(b, c), normal.x), Scale(cross(c, a), normal.y)), Scale(cross(a, b), normal.z)),
         1 / determinant));
 }
+
 std::unique_ptr<CpuModel> Decode(const ModelLoadJob &job)
 {
     MA_Handle handle = nullptr;
@@ -113,6 +114,7 @@ std::unique_ptr<CpuModel> Decode(const ModelLoadJob &job)
     }
     return result;
 }
+
 class Visibility
 {
   public:
@@ -159,6 +161,7 @@ CSceneModels::Impl::Impl()
     for (int i = 0; i < 2; ++i)
         workers.emplace_back([this] { Work(); });
 }
+
 CSceneModels::Impl::~Impl()
 {
     stop = true;
@@ -166,6 +169,7 @@ CSceneModels::Impl::~Impl()
     for (auto &worker : workers)
         worker.join();
 }
+
 void CSceneModels::Impl::Work()
 {
     while (!stop)
@@ -211,6 +215,7 @@ void CSceneModels::Impl::Work()
         completed.push_back(std::move(result));
     }
 }
+
 void CSceneModels::Impl::Request(const ModelLoadJob &requested)
 {
     if (configuring || gpu.count(requested.key) || pending.count(requested.key) ||
@@ -225,12 +230,14 @@ void CSceneModels::Impl::Request(const ModelLoadJob &requested)
     jobs.push_back(std::move(job));
     ready.notify_one();
 }
+
 void CSceneModels::Impl::ClearGL()
 {
     for (auto &item : gpu)
         graphics.Destroy(item.second);
     gpu.clear();
 }
+
 void CSceneModels::Impl::Collect()
 {
     for (int count = 0; count < 2; ++count)
@@ -308,10 +315,13 @@ void CSceneModels::Impl::Collect()
         }
     }
 }
+
 CSceneModels::CSceneModels() : impl_(new Impl)
 {
 }
+
 CSceneModels::~CSceneModels() = default;
+
 void CSceneModels::Configure(const std::string &file, bool force)
 {
     auto &p = *impl_;
@@ -337,19 +347,23 @@ void CSceneModels::Configure(const std::string &file, bool force)
     }
     p.ready.notify_all();
 }
+
 void CSceneModels::SetVisible(bool visible)
 {
     impl_->visible = visible;
 }
+
 bool CSceneModels::Visible() const
 {
     return impl_->visible;
 }
+
 void CSceneModels::ReleaseGL()
 {
     impl_->ClearGL();
     impl_->graphics.Release();
 }
+
 std::string CSceneModels::Status() const
 {
     auto &p = *impl_;
@@ -363,6 +377,7 @@ std::string CSceneModels::Status() const
         out << " - " << p.error.substr(0, 100);
     return out.str();
 }
+
 void CSceneModels::Draw(int, int height, CSceneGround &sharedGround)
 {
     auto &p = *impl_;
@@ -546,7 +561,8 @@ double CSceneModels::GroundHeight(double lon, double lat, CSceneGround &shared)
 bool CSceneModels::FirstModelView(double& longitude, double& latitude, double& rangeMetres) const
 {
     const auto& p=*impl_;
-    if(p.configuring || !p.catalog) return false;
+    if(p.configuring || !p.catalog) 
+        return false;
     if(!p.catalog->instances.empty())
     {
         const auto& model=p.catalog->instances.front();
@@ -559,10 +575,12 @@ bool CSceneModels::FirstModelView(double& longitude, double& latitude, double& r
     if(!p.catalog->roots.empty())
     {
         size_t index=p.catalog->roots.front();
-        while(!p.catalog->tiles[index].children.empty())index=p.catalog->tiles[index].children.front();
+        while(!p.catalog->tiles[index].children.empty())
+            index=p.catalog->tiles[index].children.front();
         const auto& tile=p.catalog->tiles[index];
         const double radius=modelview::Length(tile.center);
-        if(radius<=0)return false;
+        if(radius<=0)
+            return false;
         longitude=std::atan2(tile.center.y,tile.center.x)*180/3.141592653589793;
         latitude=std::asin(std::max(-1.,std::min(1.,tile.center.z/radius)))*180/3.141592653589793;
         rangeMetres=std::max(280.,tile.radius*5.);

@@ -495,7 +495,8 @@ void CGlobe3DView::BeginNavigation(UINT button, UINT flags, CPoint point)
 
 void CGlobe3DView::EndNavigation(UINT button)
 {
-    if(mouseButton_ != button) return;
+    if(mouseButton_ != button) 
+        return;
     mouseAction_ = MouseAction::None;
     mouseButton_ = 0;
     if(GetCapture() == this) ReleaseCapture();
@@ -503,8 +504,16 @@ void CGlobe3DView::EndNavigation(UINT button)
 
 void CGlobe3DView::OnLButtonDown(UINT flags, CPoint point)
 {
-    if(identifyMode_){GlobeCoordinate position;if(PickEditor(point,position))StartMapQuery(position,"");return;}
-    if(EditMouseDown(flags,point))return;
+    if(identifyMode_)
+    {
+        GlobeCoordinate 
+        position;
+        if(PickEditor(point,position))
+            StartMapQuery(position,"");
+        return;
+    }
+    if(EditMouseDown(flags,point))
+        return;
     BeginNavigation(MK_LBUTTON, flags, point);
 }
 
@@ -516,17 +525,26 @@ void CGlobe3DView::OnLButtonUp(UINT flags, CPoint point)
 
 void CGlobe3DView::OnCaptureChanged(CWnd* wnd)
 {
-    if(editorDown_){workspace_.EndChange();editorDown_=false;editorBox_=false;draft_.clear();Invalidate(FALSE);}
+    if(editorDown_)
+    {
+        workspace_.EndChange();
+        editorDown_=false;
+        editorBox_=false;
+        draft_.clear();
+        Invalidate(FALSE);
+    }
     mouseAction_ = MouseAction::None;
     mouseButton_ = 0;
     StopNavigation();
+
     CView::OnCaptureChanged(wnd);
 }
 
 void CGlobe3DView::OnMouseMove(UINT flags, CPoint point)
 {
     mouse_ = point;
-    if(EditMouseMove(flags,point))return;
+    if(EditMouseMove(flags,point))
+        return;
     if(mouseAction_ != MouseAction::None && (flags & mouseButton_))
     {
         mouseMoved_ = mouseMoved_ || std::abs(point.x-mouseDown_.x)>3 || std::abs(point.y-mouseDown_.y)>3;
@@ -573,28 +591,69 @@ void CGlobe3DView::AnimateNavigation()
     const double dt = std::clamp(double(now-wheelTick_)/1000.,.001,.05);
     wheelTick_ = now;
     double step = wheelRemaining_ * (1-std::exp(-dt/0.075));
-    if(std::abs(wheelRemaining_)<.001) step = wheelRemaining_;
+    if(std::abs(wheelRemaining_)<.001) 
+        step = wheelRemaining_;
     auto camera = NavigationCamera();
     navigation::Zoom(camera,std::exp(step),wheelPoint_.x,wheelPoint_.y);
     ApplyNavigation(camera);
     wheelRemaining_ -= step;
-    if(std::abs(wheelRemaining_)<1e-8) StopNavigation();
+    if(std::abs(wheelRemaining_)<1e-8)
+        StopNavigation();
 }
 
 void CGlobe3DView::OnKeyDown(UINT key, UINT repeat, UINT flags)
 {
     if(editorTool_!=0||analysisTool_!=0)
     {
-        if(key==VK_RETURN){FinishEditorShape();return;}
-        if(key==VK_ESCAPE){analysisTool_=0;draft_.clear();editorDown_=false;editorBox_=false;if(GetCapture()==this)ReleaseCapture();editorTool_=0;Invalidate(FALSE);return;}
-        if(key==VK_DELETE){OnGlobeCommand(ID_G3_DELETE);return;}
+        if(key==VK_RETURN)
+        {
+            FinishEditorShape();
+            return;
+        }
+        if(key==VK_ESCAPE)
+        {
+            analysisTool_=0;
+            draft_.clear();
+            editorDown_=false;
+            editorBox_=false;
+            if(GetCapture()==this)
+                ReleaseCapture();
+            editorTool_=0;
+            Invalidate(FALSE);
+            return;
+        }
+        if(key==VK_DELETE)
+        {
+            OnGlobeCommand(ID_G3_DELETE);
+            return;
+        }
         if(GetKeyState(VK_CONTROL)&0x8000)
         {
-            if(key=='Z'){OnGlobeCommand(ID_G3_UNDO);return;}
-            if(key=='Y'){OnGlobeCommand(ID_G3_REDO);return;}
-            if(key=='C'){OnGlobeCommand(ID_G3_COPY);return;}
-            if(key=='V'){OnGlobeCommand(ID_G3_PASTE);return;}
-            if(key=='X'){OnGlobeCommand(ID_G3_CUT);return;}
+            if(key=='Z')
+            {
+                OnGlobeCommand(ID_G3_UNDO);
+                return;
+            }
+            if(key=='Y')
+            {
+                OnGlobeCommand(ID_G3_REDO);
+                return;
+            }
+            if(key=='C')
+            {
+                OnGlobeCommand(ID_G3_COPY);
+                return;
+            }
+            if(key=='V')
+            {
+                OnGlobeCommand(ID_G3_PASTE);
+                return;
+            }
+            if(key=='X')
+            {
+                OnGlobeCommand(ID_G3_CUT);
+                return;
+            }
         }
     }
     StopNavigation();

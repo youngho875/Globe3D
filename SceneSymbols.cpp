@@ -25,34 +25,58 @@ public:
     bool attempted=false;
     bool Ready()
     {
-        if(attempted)return factory!=nullptr;
+        if(attempted)
+            return factory!=nullptr;
         attempted=true;
-        wchar_t exe[32768]={};GetModuleFileNameW(nullptr,exe,32768);
+        wchar_t exe[32768]={};
+        GetModuleFileNameW(nullptr,exe,32768);
         auto root=std::filesystem::path(exe).parent_path();
         auto path=root/L".."/L".."/L"ICOPS"/L"config"/L"ICOPS_AppContext.xml";
         context=std::make_unique<ICOPS::CAppContext>();
         if(!context->Initialize(_T("ICOPS_Framework"),_T(".dll"),_T("CAppContextDataAgentXml"),path.c_str(),FALSE))
-        { OutputDebugStringW(L"Globe3D: ICOPS context initialization failed.\n"); return false; }
-        if(!context->GetStockObject(_T("IWarSymFactory"),(void**)&factory)||!factory->Initialize(context.get())){factory=nullptr;return false;}
-        if(!context->CreateObject(_T("ICOPS_Framework"),_T(".dll"),_T("CMapProjectionNone"),_T("IMapProjection"),(void**)&projection)){factory=nullptr;return false;}
-        ICOPS::SGeoCoord2 center={};ICOPS::SOrthoCoord2 origin={};
-        projection->SetCenter(&center);projection->SetViewOrigin(&origin);projection->SetMapScale(1);projection->SetZoomFactor(1);
+        { 
+            OutputDebugStringW(L"Globe3D: ICOPS context initialization failed.\n"); 
+            return false; 
+        }
+        if(!context->GetStockObject(_T("IWarSymFactory"),(void**)&factory)||!factory->Initialize(context.get()))
+        {f
+            actory=nullptr;
+        return false;
+        }
+        if(!context->CreateObject(_T("ICOPS_Framework"),_T(".dll"),_T("CMapProjectionNone"),_T("IMapProjection"),(void**)&projection))
+        {
+            factory=nullptr;
+            return false;
+        }
+        ICOPS::SGeoCoord2 center={};
+        ICOPS::SOrthoCoord2 origin={};
+        projection->SetCenter(&center);
+        projection->SetViewOrigin(&origin);
+        projection->SetMapScale(1);
+        projection->SetZoomFactor(1);
         return true;
     }
 };
+
 CSceneSymbols::CSceneSymbols():impl_(new Impl){}
 CSceneSymbols::~CSceneSymbols()=default;
 void CSceneSymbols::BeginFrame(){impl_->used.clear();}
 void CSceneSymbols::EndFrame()
 {
     for(auto it=impl_->symbols.begin();it!=impl_->symbols.end();)
-        if(!impl_->used.count(it->first))it=impl_->symbols.erase(it);else ++it;
+        if(!impl_->used.count(it->first))
+            it=impl_->symbols.erase(it);
+        else 
+            ++it;
 }
+
 bool CSceneSymbols::Draw(Gdiplus::Graphics& graphics,const std::string& code,
     const std::string& assembly,const std::vector<Gdiplus::PointF>& points,
     float size,int transparency,const SceneSymbolAppearance& appearance)
 {
-    auto& p=*impl_;if(points.empty()||!p.Ready())return false;
+    auto& p=*impl_;
+    if(points.empty()||!p.Ready())
+        return false;
     const auto key=code+"\n"+assembly+"\n"+std::to_string(size)+","+std::to_string(transparency)+","+
         std::to_string(appearance.rotation)+","+std::to_string(appearance.valid)+","+
         std::to_string(appearance.bgWhite)+std::to_string(appearance.colorMode)+std::to_string(appearance.fillFrame)+
@@ -61,7 +85,8 @@ bool CSceneSymbols::Draw(Gdiplus::Graphics& graphics,const std::string& code,
     auto& symbol=p.symbols[key];
     if(!symbol)
     {
-        if(!p.factory->CreateSymbol(CString(CA2T(code.c_str(),CP_UTF8)),&symbol)||!symbol)return false;
+        if(!p.factory->CreateSymbol(CString(CA2T(code.c_str(),CP_UTF8)),&symbol)||!symbol)
+            return false;
         if(!assembly.empty())
             symbol->SetAssembleStream(CString(CA2T(assembly.c_str(),CP_UTF8)));
     }
@@ -73,9 +98,12 @@ bool CSceneSymbols::Draw(Gdiplus::Graphics& graphics,const std::string& code,
         auto mode=symbol->GetDrawMode();
         if (mode)
         {
-            mode->isBgWhite=appearance.bgWhite; mode->isColorMode=appearance.colorMode;
-            mode->fillFrame=appearance.fillFrame; mode->showFrame=appearance.showFrame;
-            mode->showIcon=appearance.showIcon; mode->civ=appearance.civilian;
+            mode->isBgWhite=appearance.bgWhite; 
+            mode->isColorMode=appearance.colorMode;
+            mode->fillFrame=appearance.fillFrame; 
+            mode->showFrame=appearance.showFrame;
+            mode->showIcon=appearance.showIcon; 
+            mode->civ=appearance.civilian;
             mode->luminance=static_cast<decltype(mode->luminance)>(appearance.luminance);
             mode->dispType=static_cast<decltype(mode->dispType)>(appearance.displayType);
             mode->symState=static_cast<decltype(mode->symState)>(appearance.state);
@@ -91,23 +119,37 @@ bool CSceneSymbols::Draw(Gdiplus::Graphics& graphics,const std::string& code,
 
 bool CSceneSymbols::Choose(CWnd* owner,CPLJSONObject& definition,bool edit)
 {
-    auto& p=*impl_;if(!p.Ready())return false;
+    auto& p=*impl_;
+    if(!p.Ready())
+        return false;
     ICOPS::IWarSymPropertyEditorPtr editor;
-    if(!p.factory->CreatePropertyEditor(&editor)||!editor)return false;
+    if(!p.factory->CreatePropertyEditor(&editor)||!editor)
+        return false;
     editor->SetWarSymFactory(p.factory);
     ICOPS::IWarSymbolPtr symbol;
     if(edit)
     {
-        if(!p.factory->CreateSymbol(CString(CA2W(definition.GetString("code").c_str(),CP_UTF8)),&symbol)||!symbol)return false;
+        if(!p.factory->CreateSymbol(CString(CA2W(definition.GetString("code").c_str(),CP_UTF8)),&symbol)||!symbol)
+            return false;
         symbol->SetAssembleStream(CString(CA2W(definition.GetString("assembly").c_str(),CP_UTF8)));
         symbol->SetSymbolSize(float(definition.GetDouble("symbolSize",7)));
         editor->SetTargetSymbol(symbol);
-        if(!editor->OpenEditor(L"군대부호 속성",owner))return false;
+        if(!editor->OpenEditor(L"군대부호 속성",owner))
+            return false;
     }
-    else {CString initial;if(!editor->OpenSymbolSelector(initial,owner,&symbol)||!symbol)return false;}
+    else 
+    {
+        CString initial;
+        if(!editor->OpenSymbolSelector(initial,owner,&symbol)||!symbol)
+            return false;
+    }
     definition.Set("code",std::string(CW2A(symbol->GetSymbolCode(),CP_UTF8)));
     definition.Set("assembly",std::string(CW2A(symbol->GetAssembleStream(),CP_UTF8)));
     definition.Set("symbolSize",double(symbol->GetSymbolSize()));
-    if(!edit){definition.Set("symbolSize",7.0);definition.Set("transparency",255);}
+    if(!edit)
+    {
+        definition.Set("symbolSize",7.0);
+        definition.Set("transparency",255);
+    }
     return true;
 }

@@ -25,6 +25,7 @@ std::string Resolve(const std::filesystem::path &base, const std::string &name)
         path = base / path;
     return path.lexically_normal().u8string();
 }
+
 double Number(const CPLXMLNode *node, const char *name, double fallback)
 {
     const char *value = CPLGetXMLValue(node, name, nullptr);
@@ -36,15 +37,18 @@ double Number(const CPLXMLNode *node, const char *name, double fallback)
         throw std::runtime_error(std::string("Invalid XML number: ") + name);
     return result;
 }
+
 bool Boolean(const CPLXMLNode *node, const char *name, bool fallback)
 {
     const char *value = CPLGetXMLValue(node, name, nullptr);
     return value ? (std::string(value) == "true" || std::string(value) == "1") : fallback;
 }
+
 Vector VectorFrom(const CPLJSONArray &a, int start = 0)
 {
     return {a[start].ToDouble(), a[start + 1].ToDouble(), a[start + 2].ToDouble()};
 }
+
 class TilesetReader
 {
   public:
@@ -177,6 +181,8 @@ class TilesetReader
     }
 };
 } // namespace
+
+
 Catalog LoadCatalog(const std::string &filename)
 {
     std::error_code fileError;

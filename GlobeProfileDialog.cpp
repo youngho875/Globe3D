@@ -17,28 +17,33 @@ struct ProfileDialogTemplate
     WORD windowClass;
     WORD title;
 };
+
 #pragma pack(pop)
 CRect ProfilePlot(CRect rect)
 {
     return CRect(rect.left + 85, rect.top + 90, rect.right - 35, rect.bottom - 80);
 }
 } // namespace
+
 BEGIN_MESSAGE_MAP(CGlobeProfileDialog, CDialog)
 ON_WM_PAINT()
 ON_WM_SIZE()
 ON_WM_MOUSEMOVE()
 ON_WM_ERASEBKGND()
 END_MESSAGE_MAP()
+
 CGlobeProfileDialog::CGlobeProfileDialog(const std::vector<AnalysisProfileSample> &samples,
                                              CWnd *parent)
     : data(samples)
 {
     m_pParentWnd = parent;
 }
+
 INT_PTR CGlobeProfileDialog::Show()
 {
     return Open(data, m_pParentWnd) ? IDOK : IDCANCEL;
 }
+
 bool CGlobeProfileDialog::Open(const std::vector<AnalysisProfileSample>& samples, CWnd* parent)
 {
     ProfileDialogTemplate layout{};
@@ -58,6 +63,7 @@ bool CGlobeProfileDialog::Open(const std::vector<AnalysisProfileSample>& samples
     dialog->ShowWindow(SW_SHOWNOACTIVATE);
     return true;
 }
+
 void CGlobeProfileDialog::OnOK()
 {
     if (modeless)
@@ -65,6 +71,7 @@ void CGlobeProfileDialog::OnOK()
     else
         CDialog::OnOK();
 }
+
 void CGlobeProfileDialog::OnCancel()
 {
     if (modeless)
@@ -72,6 +79,7 @@ void CGlobeProfileDialog::OnCancel()
     else
         CDialog::OnCancel();
 }
+
 void CGlobeProfileDialog::PostNcDestroy()
 {
     openProfiles.erase(std::remove(openProfiles.begin(),openProfiles.end(),this),openProfiles.end());
@@ -80,6 +88,7 @@ void CGlobeProfileDialog::PostNcDestroy()
     if (release)
         delete this;
 }
+
 BOOL CGlobeProfileDialog::OnInitDialog()
 {
     CDialog::OnInitDialog();
@@ -92,6 +101,7 @@ BOOL CGlobeProfileDialog::OnInitDialog()
     CenterWindow();
     return TRUE;
 }
+
 void CGlobeProfileDialog::OnPaint()
 {
     CPaintDC screen(this);
@@ -107,10 +117,12 @@ void CGlobeProfileDialog::OnPaint()
     screen.BitBlt(0, 0, rect.Width(), rect.Height(), &buffer, 0, 0, SRCCOPY);
     buffer.SelectObject(old);
 }
+
 BOOL CGlobeProfileDialog::OnEraseBkgnd(CDC *)
 {
     return TRUE;
 }
+
 void CGlobeProfileDialog::OnSize(UINT type, int cx, int cy)
 {
     CDialog::OnSize(type, cx, cy);
@@ -118,6 +130,7 @@ void CGlobeProfileDialog::OnSize(UINT type, int cx, int cy)
         closeButton.MoveWindow((std::max)(0, cx - 100), (std::max)(0, cy - 38), 85, 28);
     Invalidate(FALSE);
 }
+
 void CGlobeProfileDialog::OnMouseMove(UINT flags, CPoint point)
 {
     CRect rect;
@@ -144,6 +157,7 @@ void CGlobeProfileDialog::OnMouseMove(UINT flags, CPoint point)
     }
     CDialog::OnMouseMove(flags, point);
 }
+
 void CGlobeProfileDialog::DrawChart(CDC *dc, CRect rect,
                                       const std::vector<AnalysisProfileSample> &samples,
                                       int selected)

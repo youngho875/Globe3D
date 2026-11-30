@@ -17,14 +17,19 @@ void ConfigureGlobeGdalThread()
         candidates.push_back(base/L"proj9/share");
         candidates.push_back(base/L"gdal_sdk/bin/proj9/share");
         candidates.push_back(base/L"share/proj");
-        const auto parent=base.parent_path();if(parent==base)break;base=parent;
+        const auto parent=base.parent_path();
+        if(parent==base)
+            break;
+        base=parent;
     }
     for(const auto& candidate:candidates)
     {
         std::error_code error;
-        if(!std::filesystem::is_regular_file(candidate/L"proj.db",error))continue;
+        if(!std::filesystem::is_regular_file(candidate/L"proj.db",error))
+            continue;
         const auto path=candidate.lexically_normal().u8string();const char* paths[]={path.c_str(),nullptr};
-        OSRSetPROJSearchPaths(paths);break;
+        OSRSetPROJSearchPaths(paths);
+        break;
     }
     CPLSetThreadLocalConfigOption("GDAL_HTTP_TIMEOUT","15");
     CPLSetThreadLocalConfigOption("GDAL_HTTP_CONNECTTIMEOUT","5");
