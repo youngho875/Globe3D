@@ -39,9 +39,9 @@ public:
             return false; 
         }
         if(!context->GetStockObject(_T("IWarSymFactory"),(void**)&factory)||!factory->Initialize(context.get()))
-        {f
-            actory=nullptr;
-        return false;
+        {
+            factory=nullptr;
+            return false;
         }
         if(!context->CreateObject(_T("ICOPS_Framework"),_T(".dll"),_T("CMapProjectionNone"),_T("IMapProjection"),(void**)&projection))
         {
