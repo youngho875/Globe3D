@@ -313,4 +313,26 @@
     <ClCompile Include="SceneRuntimeModule.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
     <ClInclude Include="SceneRuntimeModule.h" />
   </ItemGroup>
-</Project>
+
+  <ItemGroup>
+    <ClCompile Include="SceneTerrain.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+    <ClInclude Include="SceneTerrain.h"/>
+    <ClCompile Include="GlobeCatalog.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+    <ClInclude Include="GlobeCatalog.h"/>
+    <ClCompile Include="GlobeLayersPane.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+    <ClInclude Include="GlobeLayersPane.h"/>
+    <ClCompile Include="GlobeRibbon.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+    <ClInclude Include="GlobeRibbon.h"/>
+    <ClCompile Include="Globe3DView_Standalone.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+    <ClInclude Include="GlobeCommands.h"/>
+  </ItemGroup>
+<ItemGroup><ClCompile Include="GlobeNativeCatalog.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile><ClInclude Include="GlobeNativeCatalog.h"/></ItemGroup>
+<ItemGroup><ClCompile Include="GlobeGdalRuntime.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile><ClInclude Include="GlobeGdalRuntime.h"/></ItemGroup>
+<ItemGroup><ClCompile Include="GlobeWorkspace.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile><ClInclude Include="GlobeWorkspace.h"/>
+<ClCompile Include="Globe3DView_Editing.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile></ItemGroup>
+<ItemGroup>
+<ClCompile Include="GlobeAnalysis.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile><ClInclude Include="GlobeAnalysis.h"/>
+<ClCompile Include="GlobeProfileDialog.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile><ClInclude Include="GlobeProfileDialog.h"/>
+<ClCompile Include="Globe3DView_Analysis.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile>
+</ItemGroup><ItemGroup><ClCompile Include="GlobeQuery.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile><ClInclude Include="GlobeQuery.h"/>
+<ClCompile Include="Globe3DView_Query.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile></ItemGroup><ItemGroup><ClCompile Include="GlobeCameraCollision.cpp"><PrecompiledHeader>NotUsing</PrecompiledHeader></ClCompile><ClInclude Include="GlobeCameraCollision.h"/></ItemGroup></Project>

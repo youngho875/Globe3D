@@ -13,6 +13,7 @@
 //
 
 #include "pch.h"
+#include "GlobeCameraCollision.h"
 #include "framework.h"
 // SHARED_HANDLERS는 미리 보기, 축소판 그림 및 검색 필터 처리기를 구현하는 ATL 프로젝트에서 정의할 수 있으며
 // 해당 프로젝트와 문서 코드를 공유하도록 해 줍니다.
@@ -27,6 +28,8 @@
 #include <afxdlgs.h>
 #include <cstdio>
 #include "TextureLoader.h"
+#include "GlobeCommands.h"
+#include "MainFrm.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -38,6 +41,8 @@
 IMPLEMENT_DYNCREATE(CGlobe3DView, CView)
 
 BEGIN_MESSAGE_MAP(CGlobe3DView, CView)
+    ON_COMMAND_RANGE(ID_G3_LOCAL,ID_G3_LAST,&CGlobe3DView::OnGlobeCommand)
+    ON_UPDATE_COMMAND_UI_RANGE(ID_G3_LOCAL,ID_G3_LAST,&CGlobe3DView::OnUpdateGlobeCommand)
 	// 표준 인쇄 명령입니다.
 	ON_COMMAND(ID_FILE_PRINT, &CView::OnFilePrint)
 	ON_COMMAND(ID_FILE_PRINT_DIRECT, &CView::OnFilePrint)
@@ -52,6 +57,7 @@ BEGIN_MESSAGE_MAP(CGlobe3DView, CView)
 	ON_WM_ERASEBKGND()
 	ON_WM_LBUTTONDOWN()
 	ON_WM_LBUTTONUP()
+    ON_WM_LBUTTONDBLCLK()
 	ON_WM_MOUSEMOVE()
 	ON_WM_MOUSEWHEEL()
 	ON_WM_KEYDOWN()
@@ -134,6 +140,11 @@ void CGlobe3DView::OnEndPrinting(CDC* /*pDC*/, CPrintInfo* /*pInfo*/)
 
 void CGlobe3DView::OnRButtonDown(UINT flags, CPoint point)
 {
+    if (analysisTool_ || editorTool_ == 19 || editorTool_ == 20)
+    {
+        FinishEditorShape();
+        return;
+    }
     BeginNavigation(MK_RBUTTON, flags, point);
 }
 
@@ -186,13 +197,14 @@ int CGlobe3DView::OnCreate(LPCREATESTRUCT cs)
         if (!InitGL())
             throw std::runtime_error("OpenGL 초기화 실퍠");
 
-        heights_ = geo::syntheticGrid();
+        // No synthetic terrain is used in the production view.
         globeList_ = CompileMesh(geo::globe());
-        RebuildTerrain();
+        // Real elevation patches are sampled asynchronously.
         InitHudFont();
         wchar_t executable[32768]={};
         GetModuleFileNameW(nullptr,executable,32768);
         LoadBaseMapXml(std::filesystem::path(executable).parent_path()/L"base-map.xml");
+        PostMessage(WM_COMMAND,ID_G3_RELOAD);
         // Base-map imagery is loaded exclusively from base-map.xml.
         UpdateTitle();
     }
@@ -281,6 +293,7 @@ void CGlobe3DView::ReleaseGL()
 
 void CGlobe3DView::OnDestroy()
 {
+    *analysisCancel_=true;
     KillTimer(0x4731);
     StopNavigation();
     ReleaseGL();
@@ -372,13 +385,25 @@ void CGlobe3DView::Render()
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
-    // Tighten depth range in globe mode; local mode requires a smaller near plane.
-    //double nearPlane=local_ ? std::max(0.5,distance_*0.001) : std::max(1.0,(distance_-geo::RadiusKm)*0.25);
-    //gluPerspective(45,double(width_)/height_,nearPlane,distance_+geo::RadiusKm*3);
-    const double rangeKm = local_ ? distance_ : std::max(0.001, distance_ - geo::RadiusKm);
-    // Keep sufficient depth precision for coincident map surfaces on a globe.
-    const double nearPlane = std::max(0.0001, rangeKm * 0.1);
-    const double farPlane = rangeKm + geo::RadiusKm * 3.0;
+    // Prepare before constructing the camera: collision and drawing use the same frame's mesh.
+    scene_.PrepareTerrain();
+    const auto safeCamera=ResolveTerrainCamera(NavigationCamera(),[this](double lon,double lat,double& height,bool conservative){
+        return scene_.CameraSurfaceHeight(lon,lat,height,conservative);
+    });
+    navigationHeightM_=safeCamera.heightM;
+    const auto camera=navigation::MakeFrame(safeCamera);
+    double eyeGround=navigationHeightM_;
+    const auto eyeLocation=geo::geographic(camera.eye);
+    scene_.CameraSurfaceHeight(eyeLocation.lon,eyeLocation.lat,eyeGround,true);
+    const double rangeKm = std::max(.005,NavigationCamera().rangeKm);
+    const double eyeRadius=std::sqrt(geo::dot(camera.eye,camera.eye));
+    const double clearance=std::max(.0002,eyeRadius-geo::RadiusKm-eyeGround/1000.);
+    // Units are kilometres. Keep near away from zero while preserving close terrain.
+    const double nearPlane=std::max(.0001,std::min(rangeKm*.2,clearance*.2));
+    // Far need only reach the horizon plus high terrain, rather than the far side of Earth.
+    const double horizon=std::sqrt(std::max(0.,eyeRadius*eyeRadius-geo::RadiusKm*geo::RadiusKm));
+    const double mountainHorizon=std::sqrt(2*geo::RadiusKm*9.+81.);
+    const double farPlane=std::max(nearPlane*100.,horizon+mountainHorizon+rangeKm*.05);
 
     glMatrixMode(GL_PROJECTION);
     glLoadIdentity();
@@ -388,9 +413,6 @@ void CGlobe3DView::Render()
     const GLfloat light[] = { -0.3f,0.6f,1.0f,0.0f };
     glLightfv(GL_LIGHT0, GL_POSITION, light); // headlight in eye coordinates
 
-    navigationHeightM_ = scene_.ModelsVisible() ? scene_.ModelGroundHeight(lon_,lat_) :
-        (local_ && !scene_.Active() ? 1000.0 * exaggeration_ : 0.0);
-    const auto camera = navigation::MakeFrame(NavigationCamera());
     gluLookAt(camera.eye.x, camera.eye.y, camera.eye.z,
               camera.target.x, camera.target.y, camera.target.z,
               camera.up.x, camera.up.y, camera.up.z);
@@ -404,8 +426,8 @@ void CGlobe3DView::Render()
     }
     glCallList(globeList_);
     glPolygonMode(GL_FRONT_AND_BACK, wire_ ? GL_LINE : GL_FILL);
-    if (terrainVisible_ && !scene_.Active())
-        glCallList(terrainList_);
+    scene_.SetRenderOrigin(camera.eye.x,camera.eye.y,camera.eye.z);
+    scene_.DrawTerrain();
 
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     glDisable(GL_TEXTURE_2D);
@@ -420,8 +442,10 @@ void CGlobe3DView::Render()
     }
 
     scene_.DrawMaps();
+    scene_.DrawAnalysis();
     scene_.DrawModels(width_,height_);
     scene_.DrawObjects(width_,height_);
+    DrawEditor();
     UpdateMouseCoordinates();
     DrawHud();
     SwapBuffers(dc_);
@@ -479,16 +503,20 @@ void CGlobe3DView::EndNavigation(UINT button)
 
 void CGlobe3DView::OnLButtonDown(UINT flags, CPoint point)
 {
+    if(identifyMode_){GlobeCoordinate position;if(PickEditor(point,position))StartMapQuery(position,"");return;}
+    if(EditMouseDown(flags,point))return;
     BeginNavigation(MK_LBUTTON, flags, point);
 }
 
-void CGlobe3DView::OnLButtonUp(UINT, CPoint)
+void CGlobe3DView::OnLButtonUp(UINT flags, CPoint point)
 {
+    if(EditMouseUp(flags,point))return;
     EndNavigation(MK_LBUTTON);
 }
 
 void CGlobe3DView::OnCaptureChanged(CWnd* wnd)
 {
+    if(editorDown_){workspace_.EndChange();editorDown_=false;editorBox_=false;draft_.clear();Invalidate(FALSE);}
     mouseAction_ = MouseAction::None;
     mouseButton_ = 0;
     StopNavigation();
@@ -498,6 +526,7 @@ void CGlobe3DView::OnCaptureChanged(CWnd* wnd)
 void CGlobe3DView::OnMouseMove(UINT flags, CPoint point)
 {
     mouse_ = point;
+    if(EditMouseMove(flags,point))return;
     if(mouseAction_ != MouseAction::None && (flags & mouseButton_))
     {
         mouseMoved_ = mouseMoved_ || std::abs(point.x-mouseDown_.x)>3 || std::abs(point.y-mouseDown_.y)>3;
@@ -554,6 +583,20 @@ void CGlobe3DView::AnimateNavigation()
 
 void CGlobe3DView::OnKeyDown(UINT key, UINT repeat, UINT flags)
 {
+    if(editorTool_!=0||analysisTool_!=0)
+    {
+        if(key==VK_RETURN){FinishEditorShape();return;}
+        if(key==VK_ESCAPE){analysisTool_=0;draft_.clear();editorDown_=false;editorBox_=false;if(GetCapture()==this)ReleaseCapture();editorTool_=0;Invalidate(FALSE);return;}
+        if(key==VK_DELETE){OnGlobeCommand(ID_G3_DELETE);return;}
+        if(GetKeyState(VK_CONTROL)&0x8000)
+        {
+            if(key=='Z'){OnGlobeCommand(ID_G3_UNDO);return;}
+            if(key=='Y'){OnGlobeCommand(ID_G3_REDO);return;}
+            if(key=='C'){OnGlobeCommand(ID_G3_COPY);return;}
+            if(key=='V'){OnGlobeCommand(ID_G3_PASTE);return;}
+            if(key=='X'){OnGlobeCommand(ID_G3_CUT);return;}
+        }
+    }
     StopNavigation();
     switch (key)
     {
@@ -586,15 +629,17 @@ void CGlobe3DView::OnKeyDown(UINT key, UINT repeat, UINT flags)
         break;
     case 'H':
         terrainVisible_ = !terrainVisible_;
+        scene_.SetTerrainVisible(terrainVisible_);
         break;
     case 'E':
         if (wglMakeCurrent(dc_, rc_))
         {
             double previous = exaggeration_;
-            exaggeration_ = (exaggeration_ == 1 ? 20 : 1);
+            exaggeration_ = (exaggeration_ == 1 ? 2 : 1);
+            scene_.SetHeightScale(exaggeration_);
             try
             {
-                RebuildTerrain();
+                // Real elevation patches are sampled asynchronously.
             }
             catch (const std::exception&)
             {
@@ -678,8 +723,11 @@ void CGlobe3DView::UpdateMouseCoordinates()
 
     auto ll = geo::geographic(pick.position);
     char text[192];
-    std::snprintf(text, sizeof(text), "Lon: %+.6f deg   Lat: %+.6f deg   [%s]",
-        ll.lon, ll.lat, pick.terrain ? "terrain mesh" : "reference sphere");
+    double altitude=0;
+    if(scene_.SampleHeight(ll.lon,ll.lat,altitude))
+        std::snprintf(text,sizeof(text),"Lon: %+.6f  Lat: %+.6f  Alt: %.2f m",ll.lon,ll.lat,altitude);
+    else
+        std::snprintf(text,sizeof(text),"Lon: %+.6f  Lat: %+.6f  Alt: -- (loading / NoData)",ll.lon,ll.lat);
     coordinateText_ = text;
 }
 

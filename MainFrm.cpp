@@ -17,6 +17,7 @@
 #include "Globe3D.h"
 
 #include "MainFrm.h"
+#include "GlobeRibbon.h"
 
 #ifdef _DEBUG
 #define new DEBUG_NEW
@@ -58,6 +59,8 @@ int CMainFrame::OnCreate(LPCREATESTRUCT lpCreateStruct)
 
 	m_wndRibbonBar.Create(this);
 	m_wndRibbonBar.LoadFromResource(IDR_RIBBON);
+    while(m_wndRibbonBar.GetCategoryCount()>0)m_wndRibbonBar.RemoveCategory(0);
+    CreateGlobeRibbon(m_wndRibbonBar);
 
 	if (!m_wndStatusBar.Create(this))
 	{
@@ -117,6 +120,10 @@ BOOL CMainFrame::PreCreateWindow(CREATESTRUCT& cs)
 
 BOOL CMainFrame::CreateDockingWindows()
 {
+    if(!m_wndMapLayers.Create(L"지도레이어 관리",this,CRect(0,0,280,450),TRUE,61990,
+        WS_CHILD|WS_VISIBLE|WS_CLIPSIBLINGS|WS_CLIPCHILDREN|CBRS_LEFT|CBRS_FLOAT_MULTI))return FALSE;
+    m_wndMapLayers.EnableDocking(CBRS_ALIGN_ANY);
+    DockPane(&m_wndMapLayers);
 	BOOL bNameValid;
 
 	// 클래스 뷰를 만듭니다.
@@ -307,3 +314,24 @@ void CMainFrame::OnSettingChange(UINT uFlags, LPCTSTR lpszSection)
 	CFrameWndEx::OnSettingChange(uFlags, lpszSection);
 	m_wndOutput.UpdateFonts();
 }
+
+void CMainFrame::RefreshMapLayers(const CGlobeCatalog& catalog)
+{
+    m_wndMapLayers.Rebuild(catalog);
+    m_wndFileView.ShowPane(FALSE,FALSE,FALSE);
+    m_wndClassView.ShowPane(FALSE,FALSE,FALSE);
+    m_wndProperties.ShowPane(FALSE,FALSE,FALSE);
+    RecalcLayout();
+}
+void CMainFrame::ShowMapLayers(){m_wndMapLayers.ShowPane(TRUE,FALSE,TRUE);}
+
+CString CMainFrame::GlobeRibbonValue(UINT id)
+{
+    auto edit=dynamic_cast<CMFCRibbonEdit*>(m_wndRibbonBar.FindByID(id));
+    return edit?edit->GetEditText():CString();
+}
+
+void CMainFrame::WriteOutput(const CString& text){m_wndOutput.AddMessage(text);m_wndOutput.ShowPane(TRUE,FALSE,FALSE);}
+
+void CMainFrame::ClearFeatureResults(){m_wndOutput.ClearResults();}
+void CMainFrame::AddFeatureResult(const CString& text,size_t index){m_wndOutput.AddResult(text,index);m_wndOutput.ShowPane(TRUE,FALSE,FALSE);}

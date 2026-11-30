@@ -5,6 +5,21 @@
 
 namespace vtstyle
 {
+namespace
+{
+std::string LayerKey(std::string value)
+{
+    for(auto& c:value)if(c>='A'&&c<='Z')c+=32;
+    if(value.rfind("layer_",0)==0)value.erase(0,6);
+    for(const char* suffix:{"_tmk","_mok","_jop","_tsm","_tsp","_air1m","_air2m","_air250k","_air500k"})
+    {
+        const std::string tail=suffix;
+        if(value.size()>tail.size()&&value.compare(value.size()-tail.size(),tail.size(),tail)==0)
+        {value.resize(value.size()-tail.size());break;}
+    }
+    return value;
+}
+}
 std::string Tag(const char *s)
 {
     std::string v = s ? s : "";
@@ -218,7 +233,7 @@ bool Style::Draw(Gdiplus::Graphics &graphics, OGRFeature *feature, OGRGeometry *
                 continue;
             if (Tag(q->pszValue) == "NamedLayer")
             {
-                if (Value(q, "Name") == layer)
+                if (LayerKey(Value(q, "Name")) == LayerKey(layer))
                     visit(q->psChild);
                 continue;
             }

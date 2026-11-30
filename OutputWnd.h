@@ -29,6 +29,7 @@ protected:
 	afx_msg void OnEditCopy();
 	afx_msg void OnEditClear();
 	afx_msg void OnViewOutput();
+    afx_msg void OnDoubleClick();
 
 	DECLARE_MESSAGE_MAP()
 };
@@ -40,6 +41,9 @@ public:
 	COutputWnd() noexcept;
 
 	void UpdateFonts();
+    void AddMessage(const CString& text);
+    void ClearResults();
+    void AddResult(const CString& text,size_t index);
 
 // 특성입니다.
 protected:

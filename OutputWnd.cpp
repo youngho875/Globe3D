@@ -13,6 +13,8 @@
 #include "framework.h"
 
 #include "OutputWnd.h"
+#include "Globe3DDoc.h"
+#include "Globe3DView.h"
 #include "Resource.h"
 #include "MainFrm.h"
 #include <algorithm>
@@ -55,7 +57,7 @@ int COutputWnd::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	}
 
 	// 출력 창을 만듭니다.
-	const DWORD dwStyle = LBS_NOINTEGRALHEIGHT | WS_CHILD | WS_VISIBLE | WS_HSCROLL | WS_VSCROLL;
+	const DWORD dwStyle = LBS_NOTIFY | LBS_NOINTEGRALHEIGHT | WS_CHILD | WS_VISIBLE | WS_HSCROLL | WS_VSCROLL;
 
 	if (!m_wndOutputBuild.Create(dwStyle, rectDummy, &m_wndTabs, 2) ||
 		!m_wndOutputDebug.Create(dwStyle, rectDummy, &m_wndTabs, 3) ||
@@ -73,7 +75,7 @@ int COutputWnd::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	// 탭에 목록 창을 연결합니다.
 	bNameValid = strTabName.LoadString(IDS_BUILD_TAB);
 	ASSERT(bNameValid);
-	m_wndTabs.AddTab(&m_wndOutputBuild, strTabName, (UINT)0);
+	m_wndTabs.AddTab(&m_wndOutputBuild, L"출력", (UINT)0);
 	bNameValid = strTabName.LoadString(IDS_DEBUG_TAB);
 	ASSERT(bNameValid);
 	m_wndTabs.AddTab(&m_wndOutputDebug, strTabName, (UINT)1);
@@ -82,9 +84,9 @@ int COutputWnd::OnCreate(LPCREATESTRUCT lpCreateStruct)
 	m_wndTabs.AddTab(&m_wndOutputFind, strTabName, (UINT)2);
 
 	// 출력 탭을 더미 텍스트로 채웁니다.
-	FillBuildWindow();
-	FillDebugWindow();
-	FillFindWindow();
+
+
+
 
 	return 0;
 }
@@ -156,6 +158,7 @@ COutputList::~COutputList()
 }
 
 BEGIN_MESSAGE_MAP(COutputList, CListBox)
+    ON_CONTROL_REFLECT(LBN_DBLCLK,OnDoubleClick)
 	ON_WM_CONTEXTMENU()
 	ON_COMMAND(ID_EDIT_COPY, OnEditCopy)
 	ON_COMMAND(ID_EDIT_CLEAR, OnEditClear)
@@ -208,4 +211,25 @@ void COutputList::OnViewOutput()
 		pMainFrame->RecalcLayout();
 
 	}
+}
+
+void COutputWnd::AddMessage(const CString& text)
+{
+    if(!m_wndOutputBuild.GetSafeHwnd())return;
+    const int index=m_wndOutputBuild.AddString(text);m_wndOutputBuild.SetCurSel(index);
+    m_wndTabs.SetActiveTab(0);AdjustHorzScroll(m_wndOutputBuild);
+}
+
+void COutputWnd::ClearResults(){m_wndOutputBuild.ResetContent();}
+void COutputWnd::AddResult(const CString& text,size_t index)
+{
+    const int row=m_wndOutputBuild.AddString(text);m_wndOutputBuild.SetItemData(row,index+1);
+    m_wndTabs.SetActiveTab(0);AdjustHorzScroll(m_wndOutputBuild);
+}
+void COutputList::OnDoubleClick()
+{
+    const int row=GetCurSel();if(row==LB_ERR)return;const auto id=GetItemData(row);if(id==0||id==LB_ERR)return;
+    auto frame=DYNAMIC_DOWNCAST(CFrameWnd,AfxGetMainWnd());
+    auto view=frame?DYNAMIC_DOWNCAST(CGlobe3DView,frame->GetActiveView()):nullptr;
+    if(view)view->ShowQueryResult(id-1);
 }

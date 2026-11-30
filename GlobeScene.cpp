@@ -1,9 +1,11 @@
-#include "pch.h"
+﻿#include "pch.h"
+#include "GlobeGdalRuntime.h"
 #include "GlobeScene.h"
 #include "Geometry.h"
 #include "VectorTileStyle.h"
 #include "SceneSymbols.h"
 #include "SceneGround.h"
+#include "SceneTerrain.h"
 #include "SceneModels.h"
 #include "AppPaths.h"
 #include <cpl_minixml.h>
@@ -23,6 +25,9 @@
 #include <set>
 #include <atomic>
 #include <deque>
+#include <sstream>
+#include <iomanip>
+#include <cpl_string.h>
 
 namespace
 {
@@ -33,6 +38,8 @@ struct Bounds
 struct TileJob
 {
     std::string key, path, style, layer;
+    std::string type, endpoint, matrix, format, version, srs;
+    bool native = false;
     Bounds bounds;
     double scale=1;
     bool vector=false;
@@ -86,12 +93,12 @@ void BitmapPixels(Gdiplus::Bitmap& bitmap,std::vector<unsigned char>& pixels)
     }
     bitmap.UnlockBits(&data);
 }
-void FallbackGeometry(Gdiplus::Graphics& graphics,OGRGeometry* geometry,const Bounds& b)
+void FallbackGeometry(Gdiplus::Graphics& graphics,OGRGeometry* geometry,const Bounds& b, COLORREF color=RGB(220,205,90),float width=1.2f)
 {
     auto point=[&](double x,double y){return Gdiplus::PointF(float((x-b.west)*256/(b.east-b.west)),float((b.north-y)*256/(b.north-b.south)));};
     const auto type=wkbFlatten(geometry->getGeometryType());
-    Gdiplus::Pen pen(Gdiplus::Color(255,220,205,90),1.2f);
-    Gdiplus::SolidBrush fill(Gdiplus::Color(100,150,170,90));
+    Gdiplus::Pen pen(Gdiplus::Color(255,GetRValue(color),GetGValue(color),GetBValue(color)),width);
+    Gdiplus::SolidBrush fill(Gdiplus::Color(110,GetRValue(color),GetGValue(color),GetBValue(color)));
     if(type==wkbPoint)
     {
         auto p=geometry->toPoint();auto q=point(p->getX(),p->getY());
@@ -120,12 +127,100 @@ void FallbackGeometry(Gdiplus::Graphics& graphics,OGRGeometry* geometry,const Bo
     else if(OGR_GT_IsSubClassOf(type,wkbGeometryCollection))
     {
         auto collection=geometry->toGeometryCollection();
-        for(int i=0;i<collection->getNumGeometries();++i)FallbackGeometry(graphics,collection->getGeometryRef(i),b);
+        for(int i=0;i<collection->getNumGeometries();++i)FallbackGeometry(graphics,collection->getGeometryRef(i),b,color,width);
     }
 }
-TileImage LoadTile(const TileJob& job,std::map<std::string,std::unique_ptr<vtstyle::Style>>& styles)
+
+std::string XmlText(const std::string& text)
+{
+    char* escaped=CPLEscapeString(text.c_str(),-1,CPLES_XML);
+    std::string result=escaped?escaped:"";CPLFree(escaped);return result;
+}
+Dataset OpenNative(const TileJob& job)
+{
+    if(job.type=="WMS")
+    {
+        // GDAL handles WMS version/axis order. All destination tiles use WGS84 bounds.
+        std::ostringstream xml;
+        xml<<"<GDAL_WMS><Service name=\"WMS\"><Version>"<<(job.version.empty()?"1.1.1":job.version)
+           <<"</Version><BBoxOrder>"<<(job.version.rfind("1.3",0)==0?"yxYX":"xyXY")<<"</BBoxOrder><ServerUrl>"<<XmlText(job.endpoint)<<"</ServerUrl><Layers>"<<XmlText(job.layer)
+           <<"</Layers><SRS>EPSG:4326</SRS><CRS>EPSG:4326</CRS><ImageFormat>image/png</ImageFormat>"
+           <<"<Transparent>TRUE</Transparent></Service><DataWindow><UpperLeftX>"<<std::setprecision(16)<<job.bounds.west
+           <<"</UpperLeftX><UpperLeftY>"<<job.bounds.north<<"</UpperLeftY><LowerRightX>"<<job.bounds.east
+           <<"</LowerRightX><LowerRightY>"<<job.bounds.south<<"</LowerRightY><SizeX>256</SizeX><SizeY>256</SizeY>"
+           <<"</DataWindow><Projection>EPSG:4326</Projection><BandsCount>4</BandsCount><Timeout>15</Timeout></GDAL_WMS>";
+        return Dataset((GDALDataset*)GDALOpen(xml.str().c_str(),GA_ReadOnly),GDALClose);
+    }
+    if(job.type=="WMTS")
+    {
+        std::string url=job.endpoint;
+        if(url.find("GetCapabilities")==std::string::npos)
+            url+=(url.find('?')==std::string::npos?"?":"&")+std::string("SERVICE=WMTS&REQUEST=GetCapabilities&VERSION=1.0.0");
+        char** options=nullptr;
+        options=CSLSetNameValue(options,"LAYER",job.layer.c_str());
+        if(!job.matrix.empty())options=CSLSetNameValue(options,"TILEMATRIXSET",job.matrix.c_str());
+        auto data=Dataset((GDALDataset*)GDALOpenEx(("WMTS:"+url).c_str(),GDAL_OF_RASTER|GDAL_OF_READONLY,nullptr,options,nullptr),GDALClose);
+        CSLDestroy(options);return data;
+    }
+    if(job.type=="WFS")
+        return Dataset((GDALDataset*)GDALOpenEx(("WFS:"+job.endpoint).c_str(),GDAL_OF_VECTOR|GDAL_OF_READONLY,nullptr,nullptr,nullptr),GDALClose);
+    std::error_code error;
+    const auto root=std::filesystem::u8path(job.path);
+    if(!std::filesystem::is_directory(root,error))
+        return Dataset((GDALDataset*)GDALOpenEx(job.path.c_str(),(job.vector?GDAL_OF_VECTOR:GDAL_OF_RASTER)|GDAL_OF_READONLY,nullptr,nullptr,nullptr),GDALClose);
+    std::vector<std::string> files;
+    for(auto it=std::filesystem::recursive_directory_iterator(root,std::filesystem::directory_options::skip_permission_denied,error);
+        !error&&it!=std::filesystem::recursive_directory_iterator();it.increment(error))
+    {
+        if(!it->is_regular_file(error))continue;
+        std::string extension=it->path().extension().u8string();
+        std::transform(extension.begin(),extension.end(),extension.begin(),[](unsigned char c){return (char)std::tolower(c);});
+        if(extension==".tif"||extension==".tiff"||extension==".i42"||extension==".img"||extension==".vrt"||extension==".tl2"||extension==".tc2")
+            files.push_back(it->path().u8string());
+    }
+    std::vector<const char*> names;for(const auto& file:files)names.push_back(file.c_str());
+    int usage=0;
+    return Dataset(names.empty()?nullptr:(GDALDataset*)GDALBuildVRT("",(int)names.size(),nullptr,names.data(),nullptr,&usage),GDALClose);
+}
+void RasterPixels(GDALDataset* source,const Bounds& bounds,std::vector<unsigned char>& pixels)
+{
+    std::vector<std::string> values={"-of","MEM","-t_srs","EPSG:4326","-te",std::to_string(bounds.west),
+        std::to_string(bounds.south),std::to_string(bounds.east),std::to_string(bounds.north),"-ts","256","256","-r","bilinear","-dstalpha"};
+    char** args=nullptr;for(const auto& value:values)args=CSLAddString(args,value.c_str());
+    auto options=GDALWarpAppOptionsNew(args,nullptr);CSLDestroy(args);
+    GDALDatasetH input=source;int usage=0;
+    Dataset output((GDALDataset*)GDALWarp("",nullptr,1,&input,options,&usage),GDALClose);
+    GDALWarpAppOptionsFree(options);if(!output)return;
+    const int count=output->GetRasterCount();if(count<2)return;
+    pixels.assign(256*256*4,0);
+    std::vector<unsigned char> band(256*256);
+    auto read=[&](int index){return output->GetRasterBand(index)->RasterIO(GF_Read,0,0,256,256,band.data(),256,256,GDT_Byte,0,0)==CE_None;};
+    for(int channel=0;channel<3;++channel)
+    {
+        if(!read(count>=4?channel+1:1)){pixels.clear();return;}
+        for(size_t i=0;i<band.size();++i)pixels[i*4+channel]=band[i];
+    }
+    if(!read(count)){pixels.clear();return;}
+    for(size_t i=0;i<band.size();++i)pixels[i*4+3]=band[i];
+}
+TileImage LoadTile(const TileJob& job,std::map<std::string,std::unique_ptr<vtstyle::Style>>& styles, std::map<std::string,Dataset>& nativeCache)
 {
     TileImage image;image.job=job;
+    GDALDataset* native=nullptr;
+    Dataset temporary(nullptr,GDALClose);
+    if(job.native)
+    {
+        if(job.type=="WMS") {temporary=OpenNative(job);native=temporary.get();}
+        else
+        {
+            const auto key=job.type+"|"+job.path+"|"+job.endpoint+"|"+job.layer+"|"+job.matrix;
+            auto found=nativeCache.find(key);
+            if(found==nativeCache.end())found=nativeCache.emplace(key,OpenNative(job)).first;
+            native=found->second.get();
+        }
+        if(!native)return image;
+        if(!job.vector){RasterPixels(native,job.bounds,image.rgba);return image;}
+    }
     if(!job.vector)
     {
         Gdiplus::Bitmap input(vtstyle::Wide(job.path).c_str());
@@ -135,7 +230,8 @@ TileImage LoadTile(const TileJob& job,std::map<std::string,std::unique_ptr<vtsty
         BitmapPixels(bitmap,image.rgba);return image;
     }
     const char* drivers[]={"MVT",nullptr};
-    Dataset dataset(static_cast<GDALDataset*>(GDALOpenEx(("MVT:"+job.path).c_str(),GDAL_OF_VECTOR|GDAL_OF_READONLY,drivers,nullptr,nullptr)),GDALClose);
+    Dataset owned(job.native?nullptr:static_cast<GDALDataset*>(GDALOpenEx(("MVT:"+job.path).c_str(),GDAL_OF_VECTOR|GDAL_OF_READONLY,drivers,nullptr,nullptr)),GDALClose);
+    GDALDataset* dataset=job.native?native:owned.get();
     if(!dataset)return image;
     vtstyle::Style* style=nullptr;
     if(!job.style.empty())
@@ -157,6 +253,18 @@ TileImage LoadTile(const TileJob& job,std::map<std::string,std::unique_ptr<vtsty
                 OGRSpatialReference source(*srs);source.SetAxisMappingStrategy(OAMS_TRADITIONAL_GIS_ORDER);
                 if(!source.IsSame(&target))transform.reset(OGRCreateCoordinateTransformation(&source,&target));
                 if(!source.IsSame(&target)&&!transform)continue;
+            }
+            if(job.native)
+            {
+                OGRSpatialReference source(target);
+                if(layer->GetSpatialRef())source=*layer->GetSpatialRef();
+                source.SetAxisMappingStrategy(OAMS_TRADITIONAL_GIS_ORDER);
+                Transform reverse(OGRCreateCoordinateTransformation(&target,&source),OCTDestroyCoordinateTransformation);
+                double xs[4]={job.bounds.west,job.bounds.east,job.bounds.west,job.bounds.east};
+                double ys[4]={job.bounds.south,job.bounds.south,job.bounds.north,job.bounds.north};
+                if(reverse && reverse->Transform(4,xs,ys))
+                    layer->SetSpatialFilterRect(*std::min_element(xs,xs+4),*std::min_element(ys,ys+4),*std::max_element(xs,xs+4),*std::max_element(ys,ys+4));
+                else continue;
             }
             layer->ResetReading();
             while(auto raw=layer->GetNextFeature())
@@ -185,31 +293,9 @@ void Upload(GLuint& texture,int width,int height,const std::vector<unsigned char
     glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
     glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,width,height,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels.data());
 }
-void DrawPatch(const GpuTile& tile)
+void DrawPatch(const GpuTile& tile, const CSceneTerrain& terrain)
 {
-    glBindTexture(GL_TEXTURE_2D,tile.texture);
-    const int divisions=std::clamp(int(std::ceil(std::max(tile.bounds.east-tile.bounds.west,tile.bounds.north-tile.bounds.south)*2)),12,720);
-    const double arc=std::max(tile.bounds.east-tile.bounds.west,tile.bounds.north-tile.bounds.south)/divisions*geo::Pi/180;
-    const double lift=1+2*geo::RadiusKm*1000*(1-std::cos(arc/2));
-    for(int row=0;row<divisions;++row)
-    {
-        glBegin(GL_TRIANGLE_STRIP);
-        for(int col=0;col<=divisions;++col)
-            for(int edge=0;edge<2;++edge)
-            {
-                const double u=double(col)/divisions,v=double(row+edge)/divisions;
-                double latitude=tile.bounds.north-v*(tile.bounds.north-tile.bounds.south);
-                if(tile.mercator)
-                {
-                    double north=std::asinh(std::tan(tile.bounds.north*geo::Pi/180));
-                    double south=std::asinh(std::tan(tile.bounds.south*geo::Pi/180));
-                    latitude=std::atan(std::sinh(north+(south-north)*v))*180/geo::Pi;
-                }
-                auto p=geo::position(tile.bounds.west+u*(tile.bounds.east-tile.bounds.west),latitude,lift);
-                glTexCoord2d(u,v);glVertex3d(p.x,p.y,p.z);
-            }
-        glEnd();
-    }
+    terrain.DrawTexture(tile.texture,tile.bounds.west,tile.bounds.south,tile.bounds.east,tile.bounds.north,tile.mercator);
 }
 }
 
@@ -233,13 +319,21 @@ public:
     std::vector<std::string> wanted;
     std::string lastView;
     GLuint overlayTexture=0;
+    GpuTile highlight;
+    std::string highlightJson;
+    COLORREF highlightColor=RGB(255,0,0);
+    bool highlightDirty=false;
     CSceneSymbols symbols;
     CSceneGround ground;
+    CSceneTerrain terrain;
+    std::vector<GlobeAnalysisResult> analyses;
+    bool terrainVisible = true;
+    double heightScale = 1;
     CSceneModels models;
     std::string modelFile;
     std::map<std::string, GpuTile> groundObjects;
 
-    Impl():worker([this]{Work();})
+    Impl()
     {
         modelFile=AppPath("ModelSourcesXml");
         models.Configure(modelFile);
@@ -255,6 +349,7 @@ public:
             else if(source=="terrain-local"||(source=="auto"&&!local.empty()&&std::filesystem::exists(std::filesystem::u8path(local)))){kind=1;path=local;}
             ground.Configure(path,kind,AppPath(kind?"TerrainTilesDll":"TerrainElevationDll"));
         }
+        worker=std::thread([this]{Work();});
     }
     ~Impl()
     {
@@ -263,15 +358,17 @@ public:
     }
     void Work()
     {
+        ConfigureGlobeGdalThread();
         GDALAllRegister();
         std::map<std::string,std::unique_ptr<vtstyle::Style>> styles;
+        std::map<std::string,Dataset> nativeCache;
         for(;;)
         {
             TileJob job;
             {std::unique_lock<std::mutex> lock(mutex);ready.wait(lock,[&]{return stop||!jobs.empty();});
                 if(stop)return;job=std::move(jobs.front());jobs.pop_front();}
             TileImage image;
-            try{image=LoadTile(job,styles);}
+            try{image=LoadTile(job,styles,nativeCache);}
             catch(const std::exception& error){image.job=job;OutputDebugStringA(error.what());}
             {std::lock_guard<std::mutex> lock(mutex);if(job.generation==generation)completed.push_back(std::move(image));}
         }
@@ -298,6 +395,7 @@ bool CGlobeScene::SetSnapshot(const std::string& json)
 void CGlobeScene::RequestView(double lon,double lat,double mpp,int width,int height)
 {
     auto& p=*impl_;if(!p.active||!std::isfinite(mpp)||mpp<=0)return;
+    p.terrain.Request(lon,lat,mpp,width,height);
     const auto request=std::to_string(lon)+"|"+std::to_string(lat)+"|"+std::to_string(mpp)+"|"+std::to_string(width)+"|"+std::to_string(height)+"|"+std::to_string(p.scene.GetBool("autoScale"));
     if(request==p.lastView)return;
     p.lastView=request;
@@ -328,8 +426,31 @@ void CGlobeScene::RequestView(double lon,double lat,double mpp,int width,int hei
         auto group=source.GetString("type")+"|"+source.GetString("family")+"|"+source.GetString("endpoint");
         if(source.GetDouble("scale")>0&&best.count(group)&&source.GetDouble("scale")!=best[group].second)continue;
         auto type=source.GetString("type"),root=source.GetString("path");
-        const bool vector=type=="VectorTile";
-        if(!vector&&type!="Raster"&&type!="CIB")continue;
+        const bool vector=type=="VectorTile"||type=="SHP"||type=="Shape"||type=="WFS";
+        const bool native=source.GetBool("native")||type=="SHP"||type=="Shape"||type=="WFS"||type=="WMS"||type=="WMTS";
+        if(!vector&&type!="Raster"&&type!="CIB"&&type!="WMS"&&type!="WMTS")continue;
+        if(native)
+        {
+            if(root.empty()&&source.GetString("endpoint").empty())continue;
+            int z=preferred;
+            while(z>0&&(TileX(std::min(180.,lon+halfLon),z)-TileX(std::max(-180.,lon-halfLon),z)+1)*
+                (TileY(lat-halfLat,z)-TileY(lat+halfLat,z)+1)>48)--z;
+            for(int y=TileY(lat+halfLat,z);y<=TileY(lat-halfLat,z);++y)
+            for(int x=TileX(std::max(-180.,lon-halfLon),z);x<=TileX(std::min(180.,lon+halfLon),z);++x)
+            {
+                const auto key=source.GetString("id")+"|"+root+"|"+source.GetString("endpoint")+"|"+std::to_string(z)+"/"+std::to_string(x)+"/"+std::to_string(y);
+                wanted.push_back(key);
+                auto cached=p.gpu.find(key);if(cached!=p.gpu.end()){cached->second.used=p.clock;continue;}
+                if(p.pending.count(key)||p.failed.count(key))continue;
+                TileJob job;job.key=key;job.path=root;job.vector=vector;job.native=true;job.type=type;
+                job.bounds=TileBounds(z,x,y);job.scale=p.scene.GetBool("autoScale")?scale:0;
+                job.style=source.GetString("styleSld");job.layer=source.GetString("layer");
+                job.endpoint=source.GetString("endpoint");job.matrix=source.GetString("matrix");
+                job.format=source.GetString("format");job.version=source.GetString("version");job.srs=source.GetString("srs");
+                job.generation=p.generation;queue.push_back(std::move(job));p.pending.insert(key);
+            }
+            continue;
+        }
         if(root.empty())continue;
         auto found=p.levels.find(root);
         if(found==p.levels.end())
@@ -386,7 +507,7 @@ void CGlobeScene::DrawMaps()
     {
         p.pending.erase(image.job.key);
         if(image.rgba.empty()){p.failed.insert(image.job.key);continue;}
-        auto& tile=p.gpu[image.job.key];tile.bounds=image.job.bounds;tile.used=p.clock;tile.mercator=!image.job.vector;
+        auto& tile=p.gpu[image.job.key];tile.bounds=image.job.bounds;tile.used=p.clock;tile.mercator=!image.job.vector&&!image.job.native;
         Upload(tile.texture,256,256,image.rgba);
     }
     glPushAttrib(GL_ENABLE_BIT|GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT|GL_TEXTURE_BIT|GL_CURRENT_BIT);
@@ -394,7 +515,21 @@ void CGlobeScene::DrawMaps()
     glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);glDepthFunc(GL_LEQUAL);
     glTexEnvi(GL_TEXTURE_ENV,GL_TEXTURE_ENV_MODE,GL_REPLACE);
     for(const auto& key:p.wanted)
-    {auto tile=p.gpu.find(key);if(tile!=p.gpu.end())DrawPatch(tile->second);}
+    {auto tile=p.gpu.find(key);if(tile!=p.gpu.end())DrawPatch(tile->second,p.terrain);}
+    if(p.highlightDirty)
+    {
+        p.highlightDirty=false;
+        std::unique_ptr<OGRGeometry> geometry(OGRGeometryFactory::createFromGeoJson(p.highlightJson.c_str()));
+        if(geometry)
+        {
+            OGREnvelope e;geometry->getEnvelope(&e);const double dx=std::max(.0001,(e.MaxX-e.MinX)*.1),dy=std::max(.0001,(e.MaxY-e.MinY)*.1);
+            p.highlight.bounds={e.MinX-dx,e.MinY-dy,e.MaxX+dx,e.MaxY+dy};
+            Gdiplus::Bitmap bitmap(256,256,PixelFormat32bppARGB);
+            {Gdiplus::Graphics g(&bitmap);g.Clear(Gdiplus::Color(0,0,0,0));FallbackGeometry(g,geometry.get(),p.highlight.bounds,p.highlightColor,3.f);}
+            std::vector<unsigned char> pixels;BitmapPixels(bitmap,pixels);Upload(p.highlight.texture,256,256,pixels);
+        }
+    }
+    if(p.highlight.texture)DrawPatch(p.highlight,p.terrain);
     glPopAttrib();
     while(p.gpu.size()>1024)
     {
@@ -406,6 +541,7 @@ void CGlobeScene::DrawMaps()
 void CGlobeScene::ReleaseGL()
 {
     impl_->models.ReleaseGL();
+    if(impl_->highlight.texture)glDeleteTextures(1,&impl_->highlight.texture);impl_->highlight.texture=0;
     for(auto& tile:impl_->gpu)glDeleteTextures(1,&tile.second.texture);
     for (auto& object : impl_->groundObjects) glDeleteTextures(1, &object.second.texture);
     impl_->groundObjects.clear();
@@ -429,7 +565,8 @@ void CGlobeScene::DrawObjects(int width,int height)
     auto project=[&](const CPLJSONObject& coordinate,Gdiplus::PointF& result)
     {
         auto a=coordinate.ToArray();if(a.Size()!=2)return false;
-        auto v=geo::position(a[0].ToDouble(),a[1].ToDouble(),p.ground.Height(a[0].ToDouble(),a[1].ToDouble())+30);
+        double ground=0;p.terrain.SurfaceHeight(a[0].ToDouble(),a[1].ToDouble(),ground);
+        auto v=geo::position(a[0].ToDouble(),a[1].ToDouble(),ground+.1);
         // Reject points on the far side of the sphere using the eye-space normal.
         const double ex=model[0]*v.x+model[4]*v.y+model[8]*v.z+model[12];
         const double ey=model[1]*v.x+model[5]*v.y+model[9]*v.z+model[13];
@@ -453,6 +590,45 @@ void CGlobeScene::DrawObjects(int width,int height)
         for(auto object:objects)
         {
             if(!visible(object.GetInteger("layer")))continue;
+            if (object.GetBool("analysis"))
+            {
+                std::vector<Gdiplus::PointF> screen;
+                bool complete = true;
+                for (auto coordinate : object.GetArray("points"))
+                {
+                    Gdiplus::PointF point;
+                    if (!project(coordinate, point)) { complete = false; break; }
+                    screen.push_back(point);
+                }
+                if (!complete || screen.size() < 2) continue;
+                Gdiplus::Pen outline(Gdiplus::Color(255, 20, 20, 20), 5.f);
+                Gdiplus::Pen line(Gdiplus::Color(255, 255, 230, 40), 3.f);
+                if (object.GetInteger("type") == 20 && screen.size() >= 3)
+                {
+                    Gdiplus::SolidBrush fill(Gdiplus::Color(55, 255, 230, 40));
+                    graphics.FillPolygon(&fill, screen.data(), int(screen.size()));
+                    graphics.DrawPolygon(&outline, screen.data(), int(screen.size()));
+                    graphics.DrawPolygon(&line, screen.data(), int(screen.size()));
+                }
+                else
+                {
+                    graphics.DrawLines(&outline, screen.data(), int(screen.size()));
+                    graphics.DrawLines(&line, screen.data(), int(screen.size()));
+                }
+                const auto label = vtstyle::Wide(object["style"].GetString("text"));
+                if (!label.empty())
+                {
+                    Gdiplus::Font font(L"맑은 고딕", 16.f, Gdiplus::FontStyleBold, Gdiplus::UnitPixel);
+                    Gdiplus::PointF origin(screen.back().X + 8, screen.back().Y + 8);
+                    Gdiplus::RectF box;
+                    graphics.MeasureString(label.c_str(), -1, &font, origin, &box);
+                    Gdiplus::SolidBrush background(Gdiplus::Color(220, 20, 20, 20));
+                    Gdiplus::SolidBrush foreground(Gdiplus::Color(255, 255, 255, 255));
+                    graphics.FillRectangle(&background, box);
+                    graphics.DrawString(label.c_str(), -1, &font, origin, &foreground);
+                }
+                continue;
+            }
             const std::string key = object.Format(CPLJSONObject::PrettyFormat::Plain);
             usedObjects.insert(key);
             auto found = p.groundObjects.find(key);
@@ -564,7 +740,7 @@ void CGlobeScene::DrawObjects(int width,int height)
             appearance.displayType=object.GetInteger("displayType");
             appearance.state=object.GetInteger("symbolState");
             if(good)p.symbols.Draw(graphics,object.GetString("code"),object.GetString("assembly"),points,
-                float(object.GetDouble("symbolSize",40)),object.GetInteger("transparency",255),appearance);
+                float(object.GetDouble("symbolSize",7)),object.GetInteger("transparency",255),appearance);
         }
         p.symbols.EndFrame();
     }
@@ -580,23 +756,7 @@ void CGlobeScene::DrawObjects(int width,int height)
         if(!usedObjects.count(it->first))
         { glDeleteTextures(1,&it->second.texture); it=p.groundObjects.erase(it); continue; }
         const auto& tile=it->second;
-        glBindTexture(GL_TEXTURE_2D,tile.texture);
-        const auto& b=tile.bounds;
-        const int steps=std::clamp(int(std::ceil(std::max(b.east-b.west,b.north-b.south)*4)),24,360);
-        const double arc=std::max(b.east-b.west,b.north-b.south)/steps*geo::Pi/180;
-        const double lift=5+2*geo::RadiusKm*1000*(1-std::cos(arc/2));
-        for(int row=0;row<steps;++row)
-        {
-            glBegin(GL_TRIANGLE_STRIP);
-            for(int col=0;col<=steps;++col) for(int edge=0;edge<2;++edge)
-            {
-                const double u=double(col)/steps,v=double(row+edge)/steps;
-                const double lon=b.west+(b.east-b.west)*u,lat=b.north-(b.north-b.south)*v;
-                auto vertex=geo::position(lon,lat,p.ground.Height(lon,lat)+lift);
-                glTexCoord2d(u,v); glVertex3d(vertex.x,vertex.y,vertex.z);
-            }
-            glEnd();
-        }
+        p.terrain.DrawTexture(tile.texture,tile.bounds.west,tile.bounds.south,tile.bounds.east,tile.bounds.north,false);
         ++it;
     }
     glPopAttrib();
@@ -628,4 +788,56 @@ double CGlobeScene::ModelGroundHeight(double lon,double lat){return impl_->model
 bool CGlobeScene::FirstModelView(double& longitude,double& latitude,double& rangeMetres)const
 {
     return impl_->models.FirstModelView(longitude,latitude,rangeMetres);
+}
+
+void CGlobeScene::SetRenderOrigin(double x,double y,double z){impl_->terrain.SetViewOrigin(x,y,z);}
+
+void CGlobeScene::PrepareTerrain(){impl_->terrain.Prepare(impl_->ground,impl_->heightScale);}
+bool CGlobeScene::CameraSurfaceHeight(double lon,double lat,double& height,bool conservative)const
+{return impl_->terrain.SurfaceHeight(lon,lat,height,conservative);}
+void CGlobeScene::DrawTerrain()
+{
+    impl_->terrain.Draw(impl_->terrainVisible);
+}
+void CGlobeScene::SetTerrainVisible(bool visible){impl_->terrainVisible=visible;}
+void CGlobeScene::SetHeightScale(double scale)
+{
+    impl_->heightScale=std::clamp(scale,1.,20.);
+    impl_->ground.SetDisplayScale(impl_->heightScale);
+}
+bool CGlobeScene::SampleHeight(double longitude,double latitude,double& height)
+{
+    return impl_->ground.Sample(longitude,latitude,height);
+}
+std::string CGlobeScene::HeightStatus()const{return impl_->ground.Status();}
+
+bool CGlobeScene::ChooseSymbol(CWnd* owner,CPLJSONObject& definition,bool edit){return impl_->symbols.Choose(owner,definition,edit);}
+
+void CGlobeScene::AddViewshed(GlobeAnalysisResult result){impl_->analyses.push_back(std::move(result));}
+void CGlobeScene::ClearAnalysis(){impl_->analyses.clear();}
+void CGlobeScene::DrawAnalysis()
+{
+    if(impl_->analyses.empty())return;
+    glPushAttrib(GL_ENABLE_BIT|GL_CURRENT_BIT|GL_DEPTH_BUFFER_BIT|GL_COLOR_BUFFER_BIT);
+    glDisable(GL_TEXTURE_2D);glDisable(GL_LIGHTING);glDisable(GL_CULL_FACE);
+    glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);glDepthMask(GL_FALSE);
+    for (const auto& analysis : impl_->analyses)
+        for (const auto& cell : analysis.visibility)
+        {
+            const auto color = cell.visible ? analysis.visibleColor : analysis.hiddenColor;
+            glColor4ub(GetRValue(color), GetGValue(color), GetBValue(color), 145);
+            std::vector<geo::Vec3> boundary;
+            for (const auto& point : cell.corners)
+                boundary.push_back({point.longitude, point.latitude, 0});
+            impl_->terrain.DrawPolygon(boundary);
+        }
+    glPopAttrib();
+}
+
+void CGlobeScene::SetHighlight(const std::string& geometry,unsigned long color){impl_->highlightJson=geometry;impl_->highlightColor=color;impl_->highlightDirty=true;}
+
+bool CGlobeScene::PickTerrain(double ox,double oy,double oz,double dx,double dy,double dz,double& lon,double& lat)const
+{
+    geo::Vec3 hit;if(!impl_->terrain.PickRay({ox,oy,oz},{dx,dy,dz},hit))return false;
+    const auto location=geo::geographic(hit);lon=location.lon;lat=location.lat;return true;
 }

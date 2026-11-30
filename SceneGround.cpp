@@ -1,4 +1,4 @@
-#include "pch.h"
+﻿#include "pch.h"
 #include "SceneGround.h"
 #include "SceneRuntimeModule.h"
 #include <thread>
@@ -8,6 +8,7 @@
 #include <deque>
 #include <atomic>
 #include <cmath>
+#include <limits>
 #include <filesystem>
 #include <ogr_srs_api.h>
 
@@ -23,7 +24,9 @@ public:
     std::atomic<bool> stop{false};
     std::atomic<unsigned> generation{0};
     std::string source, dllPath;
+    std::string status = "Elevation not configured";
     int kind = 0;
+    std::atomic<double> displayScale{1.0};
     std::thread worker;
     Impl() : worker([this] { Run(); }) {}
     ~Impl()
@@ -56,6 +59,8 @@ public:
         uint64_t (*request)(void*, double, double) = nullptr;
         int (*read)(void*, uint64_t, double*) = nullptr;
         int (*wait)(void*, uint64_t, double*, uint32_t) = nullptr;
+        struct SourceStatus { uint32_t size; int32_t indexing; uint32_t files, rejected; uint64_t frameRevision, sampleRevision; };
+        int (*getStatus)(void*, SourceStatus*) = nullptr;
         unsigned opened = ~0u;
         auto close = [&] {
             if (handle && destroy) destroy(handle);
@@ -87,6 +92,7 @@ public:
                     request = reinterpret_cast<decltype(request)>(GetProcAddress(dll, tiles ? "TerrainTilesRequestSample" : "TerrainRequestSample"));
                     read = reinterpret_cast<decltype(read)>(GetProcAddress(dll, tiles ? "TerrainTilesGetSample" : "TerrainGetSample"));
                     wait = reinterpret_cast<decltype(wait)>(GetProcAddress(dll, "TerrainTilesWaitSample"));
+                    getStatus = reinterpret_cast<decltype(getStatus)>(GetProcAddress(dll, tiles ? "TerrainTilesGetStatus" : "TerrainGetStatus"));
                     if (destroy && request && read)
                     {
                         if (tiles)
@@ -103,9 +109,16 @@ public:
                     if (!handle) OutputDebugStringW(L"Globe3D: elevation source unavailable; using reference surface.\n");
                 }
             }
-            double height = 0;
+            double height = std::numeric_limits<double>::quiet_NaN();
             if (handle)
             {
+                if (getStatus)
+                {
+                    SourceStatus state{}; state.size = sizeof(state);
+                    while (!stop && generation == job.generation && getStatus(handle, &state) == 1 && state.indexing)
+                        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+                }
+                if (stop || generation != job.generation) continue;
                 const auto ticket = request(handle, job.key.first / 1e7, job.key.second / 1e7);
                 const auto deadline = GetTickCount64() + 5000;
                 while (ticket && !stop && generation == job.generation)
@@ -118,7 +131,12 @@ public:
                 }
             }
             std::lock_guard<std::mutex> lock(mutex);
-            if (job.generation == generation) cache[job.key] = height;
+            if (job.generation == generation)
+            {
+                cache[job.key] = height;
+                status = !handle ? "Elevation source unavailable: " + path :
+                    std::isfinite(height) ? "Elevation ready: " + path : "Elevation NoData: " + path;
+            }
         }
         close();
     }
@@ -134,19 +152,42 @@ void CSceneGround::Configure(const std::string& source, int kind, const std::str
     p.source = source; p.kind = kind; p.dllPath = dll;
     p.cache.clear(); p.queue.clear();
 }
-double CSceneGround::Height(double lon, double lat)
+int CSceneGround::SampleStatus(double lon, double lat, double& metres)
 {
-    if (!std::isfinite(lon) || !std::isfinite(lat)) return 0;
+    if (!std::isfinite(lon) || !std::isfinite(lat) || lat < -90 || lat > 90) return 2;
     auto& p = *impl_;
     const Impl::Key key{llround(std::remainder(lon, 360.0) * 1e7), llround(lat * 1e7)};
     std::lock_guard<std::mutex> lock(p.mutex);
-    auto found = p.cache.find(key);
-    if (found != p.cache.end()) return found->second;
-    if (p.source.empty() || p.queue.size() >= 8192) return 0;
-    // Bound memory without dropping requests already being sampled.
+    const auto found = p.cache.find(key);
+    if (found != p.cache.end())
+    {
+        if (std::isinf(found->second)) return 0;
+        if (std::isnan(found->second)) return 2;
+        metres = found->second;
+        return 1;
+    }
+    if (p.source.empty()) return 2;
+    if (p.queue.size() >= 8192) return 0;
     if (p.cache.size() >= 65536 && p.queue.empty()) p.cache.clear();
-    p.cache[key] = 0;
+    p.cache[key] = std::numeric_limits<double>::infinity();
     p.queue.push_back({key, p.generation.load()});
     p.ready.notify_one();
     return 0;
 }
+bool CSceneGround::Sample(double lon,double lat,double& metres)
+{
+    return SampleStatus(lon,lat,metres)==1;
+}
+double CSceneGround::Height(double lon, double lat)
+{
+    double height = 0;
+    Sample(lon, lat, height);
+    return height * impl_->displayScale.load();
+}
+std::string CSceneGround::Status() const
+{
+    std::lock_guard<std::mutex> lock(impl_->mutex);
+    return impl_->status;
+}
+
+void CSceneGround::SetDisplayScale(double scale) { impl_->displayScale = scale; }

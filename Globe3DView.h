@@ -20,6 +20,10 @@
 #include "../MapViewSync/MapViewSync.h"
 #include "../MapViewSync/MapSceneSync.h"
 #include "GlobeScene.h"
+#include "GlobeCatalog.h"
+#include "GlobeWorkspace.h"
+#include "GlobeQuery.h"
+#include <future>
 #include "BaseMapConfig.h"
 #include "ShapeLayer.h"
 #include <filesystem>
@@ -28,6 +32,13 @@
 #include <vector>
 #include <atlconv.h>
 
+
+struct GlobePendingAnalysis
+{
+    int mode=0;
+    std::future<GlobeAnalysisResult> future;
+    std::shared_ptr<std::atomic_bool> cancel;
+};
 
 class CGlobe3DView : public CView
 {
@@ -38,6 +49,8 @@ protected: // serialization에서만 만들어집니다.
 // 특성입니다.
 public:
 	CGlobe3DDoc* GetDocument() const;
+    void ShowQueryResult(size_t index,bool move=true);
+    void SetLayerVisibility(const std::vector<size_t>& indices, bool visible);
 
 private:
     //ShapeLayer baseMapLayers_;
@@ -45,6 +58,42 @@ private:
     CMapViewSync viewSync_{1};
     CMapSceneSync sceneSync_;
     CGlobeScene scene_;
+    CGlobeCatalog catalog_;
+    std::future<CGlobeCatalog> loadingCatalog_;
+    void PollStandalone();
+    bool standalone_ = true;
+    CGlobeWorkspace workspace_;
+    std::future<GlobeQueryResult> query_;
+    std::vector<GlobeFeatureResult> queryResults_;
+    bool identifyMode_=false,queryWasSearch_=false;
+    void StartMapQuery(GlobeCoordinate point,const std::string& text);
+    void PollMapQuery();
+    int analysisTool_=0;
+    double analysisRange_=1000,observerHeight_=20;
+    std::shared_ptr<std::atomic_bool> analysisCancel_=std::make_shared<std::atomic_bool>(false);
+    std::vector<GlobePendingAnalysis> analysisJobs_;
+    GlobeHeightSource AnalysisSource()const;
+    void AnalysisClick(GlobeCoordinate point);
+    void FinishAnalysis();
+    void PollAnalysis();
+    CPLJSONObject pendingSymbol_;
+    int editorTool_=0;
+    bool editorDown_=false, editorBox_=false;
+    CPoint editorStart_,editorEnd_;
+    GlobeCoordinate editorLast_;
+    std::vector<GlobeCoordinate> draft_;
+    bool PickEditor(CPoint pixel,GlobeCoordinate& coordinate)const;
+    CRect ObjectBounds(const CPLJSONObject& object)const;
+    bool EditMouseDown(UINT flags,CPoint point);
+    bool EditMouseMove(UINT flags,CPoint point);
+    bool EditMouseUp(UINT flags,CPoint point);
+    void DrawEditor();
+    void FinishEditorShape();
+    afx_msg void OnLButtonDblClk(UINT flags,CPoint point);
+    void LoadStandalone(int mode);
+    void ApplyStandalone(bool refreshTree=true);
+    afx_msg void OnGlobeCommand(UINT id);
+    afx_msg void OnUpdateGlobeCommand(CCmdUI* ui);
     std::vector<unsigned> baseMapLayerGroups_;
     bool baseMapGroupLoaded_[2] = {false,false};
     MapViewSyncState CaptureSyncState() const;
@@ -64,7 +113,7 @@ private:
     GLuint texture_ = 0;
     GLuint fontList_ = 0;
     bool textureEnabled_ = true;
-    bool terrainVisible_ = false;
+    bool terrainVisible_ = true;
     bool mouseInside_ = false;
     CPoint mouse_;
     geo::Mesh terrainMesh_;
@@ -101,7 +150,7 @@ private:
     double distance_ = 20000;
     double azimuth_ = 0.0;
     double tilt_ = 30;
-    double exaggeration_ = 20;
+    double exaggeration_ = 1;
     geo::HeightGrid heights_;
 
 private:

@@ -1,5 +1,7 @@
 ﻿#include "pch.h"
 #include "SceneSymbols.h"
+#include <cpl_json.h>
+#include "ICOPS_WarSym/IWarSymPropertyEditor.h"
 #pragma pack(push,8)
 #include "ICOPS_Framework/CAppContext.h"
 #include "ICOPS_Framework/IMapProjection.h"
@@ -86,3 +88,26 @@ bool CSceneSymbols::Draw(Gdiplus::Graphics& graphics,const std::string& code,
     return true;
 }
 #pragma pack(pop)
+
+bool CSceneSymbols::Choose(CWnd* owner,CPLJSONObject& definition,bool edit)
+{
+    auto& p=*impl_;if(!p.Ready())return false;
+    ICOPS::IWarSymPropertyEditorPtr editor;
+    if(!p.factory->CreatePropertyEditor(&editor)||!editor)return false;
+    editor->SetWarSymFactory(p.factory);
+    ICOPS::IWarSymbolPtr symbol;
+    if(edit)
+    {
+        if(!p.factory->CreateSymbol(CString(CA2W(definition.GetString("code").c_str(),CP_UTF8)),&symbol)||!symbol)return false;
+        symbol->SetAssembleStream(CString(CA2W(definition.GetString("assembly").c_str(),CP_UTF8)));
+        symbol->SetSymbolSize(float(definition.GetDouble("symbolSize",7)));
+        editor->SetTargetSymbol(symbol);
+        if(!editor->OpenEditor(L"군대부호 속성",owner))return false;
+    }
+    else {CString initial;if(!editor->OpenSymbolSelector(initial,owner,&symbol)||!symbol)return false;}
+    definition.Set("code",std::string(CW2A(symbol->GetSymbolCode(),CP_UTF8)));
+    definition.Set("assembly",std::string(CW2A(symbol->GetAssembleStream(),CP_UTF8)));
+    definition.Set("symbolSize",double(symbol->GetSymbolSize()));
+    if(!edit){definition.Set("symbolSize",7.0);definition.Set("transparency",255);}
+    return true;
+}

@@ -17,6 +17,7 @@
 #include "ClassView.h"
 #include "OutputWnd.h"
 #include "PropertiesWnd.h"
+#include "GlobeLayersPane.h"
 
 class CMainFrame : public CFrameWndEx
 {
@@ -38,6 +39,12 @@ public:
 // 구현입니다.
 public:
 	virtual ~CMainFrame();
+    void RefreshMapLayers(const CGlobeCatalog& catalog);
+    void ShowMapLayers();
+    CString GlobeRibbonValue(UINT id);
+    void WriteOutput(const CString& text);
+    void ClearFeatureResults();
+    void AddFeatureResult(const CString& text,size_t index);
 #ifdef _DEBUG
 	virtual void AssertValid() const;
 	virtual void Dump(CDumpContext& dc) const;
@@ -49,6 +56,7 @@ protected:  // 컨트롤 모음이 포함된 멤버입니다.
 	CMFCToolBarImages m_PanelImages;
 	CMFCRibbonStatusBar  m_wndStatusBar;
 	CFileView         m_wndFileView;
+    CGlobeLayersPane m_wndMapLayers;
 	CClassView        m_wndClassView;
 	COutputWnd        m_wndOutput;
 	CPropertiesWnd    m_wndProperties;

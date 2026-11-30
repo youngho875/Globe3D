@@ -19,6 +19,8 @@ struct SceneSymbolAppearance
     float rotation = 0;
 };
 
+class CPLJSONObject;
+class CWnd;
 class CSceneSymbols
 {
 public:
@@ -28,6 +30,7 @@ public:
               const std::string& assembly, const std::vector<Gdiplus::PointF>& points,
               float size, int transparency,
               const SceneSymbolAppearance& appearance = SceneSymbolAppearance());
+    bool Choose(CWnd* owner, CPLJSONObject& definition, bool edit);
     void BeginFrame();
     void EndFrame();
 private:

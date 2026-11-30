@@ -24,15 +24,16 @@ MapViewSyncState CGlobe3DView::CaptureSyncState() const
 }
 void CGlobe3DView::OnTimer(UINT_PTR id)
 {
+    if(id==0x4731){PollStandalone();PollAnalysis();PollMapQuery();}
     if(id==0x4732){AnimateNavigation();return;}
     if(id==0x4731 && rc_ && width_>1 && height_>1)
     {
-        if(viewSync_.IsEnabled())
+        if(!standalone_ && viewSync_.IsEnabled())
         {
             std::string json,error;
             if(sceneSync_.ReadChanged(json,error) && scene_.SetSnapshot(json))
             {
-                terrainVisible_=false;
+                scene_.SetTerrainVisible(terrainVisible_);
                 CPLJSONDocument document;
                 if(document.LoadMemory(json))
                 {
@@ -43,7 +44,7 @@ void CGlobe3DView::OnTimer(UINT_PTR id)
             }
         }
         MapViewSyncState incoming;
-        if(viewSync_.Tick(CaptureSyncState(),incoming))
+        if(!standalone_ && viewSync_.Tick(CaptureSyncState(),incoming))
         {
             StopNavigation();
             mouseAction_=MouseAction::None;
