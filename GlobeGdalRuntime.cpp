@@ -28,7 +28,8 @@ void ConfigureGlobeGdalThread()
         std::error_code error;
         if(!std::filesystem::is_regular_file(candidate/L"proj.db",error))
             continue;
-        const auto path=candidate.lexically_normal().u8string();const char* paths[]={path.c_str(),nullptr};
+        const auto path=candidate.lexically_normal().u8string();
+        const char* paths[]={path.c_str(),nullptr};
         OSRSetPROJSearchPaths(paths);
         break;
     }

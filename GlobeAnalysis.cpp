@@ -16,7 +16,7 @@ bool SampleBatch(CSceneGround& ground,const std::vector<GlobeCoordinate>& points
     std::vector<bool> done(points.size(),false);
     size_t pending=points.size();
     const auto deadline=GetTickCount64()+120000;
-    while(pending&&!cancel->load()&&GetTickCount64()<deadline)
+    while(pending && !cancel->load() && GetTickCount64()<deadline)
     {
         for(size_t i=0;i<points.size();++i)
             if(!done[i])
@@ -94,7 +94,7 @@ GlobeAnalysisResult CGlobeAnalysis::Profile(std::vector<GlobeCoordinate> points,
     {
         const double distance=total*index/256.;
         double remaining=distance;size_t segment=0;
-        while(segment+1<lengths.size()&&remaining>lengths[segment])
+        while(segment+1<lengths.size() && remaining>lengths[segment])
             remaining-=lengths[segment++];
         double bearing;
         Distance(points[segment],points[segment+1],&bearing);

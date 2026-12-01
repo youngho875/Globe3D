@@ -10,18 +10,18 @@ namespace
 {
 bool TriangleRay(geo::Vec3 origin,geo::Vec3 direction,geo::Vec3 a,geo::Vec3 b,geo::Vec3 c,double& distance)
 {
-    const auto e1=b-a,e2=c-a,p=geo::cross(direction,e2);
+    const auto e1=b-a, e2=c-a, p=geo::cross(direction,e2);
     const double determinant=geo::dot(e1,p);
     if(std::abs(determinant)<1e-20)
         return false;
     const double inverse=1./determinant;
     const auto offset=origin-a;
     const double u=geo::dot(offset,p)*inverse;
-    if(u<-.00000001||u>1.00000001)
+    if(u<-.00000001 || u>1.00000001)
         return false;
     const auto q=geo::cross(offset,e1);
     const double v=geo::dot(direction,q)*inverse;
-    if(v<-.00000001||u+v>1.00000001)
+    if(v<-.00000001 || u+v>1.00000001)
         return false;
     distance=geo::dot(e2,q)*inverse;
     return distance>0;
@@ -29,7 +29,6 @@ bool TriangleRay(geo::Vec3 origin,geo::Vec3 direction,geo::Vec3 a,geo::Vec3 b,ge
 }
 
 void CSceneTerrain::SetViewOrigin(double x,double y,double z){viewOrigin_={x,y,z};}
-
 void CSceneTerrain::Reset()
 {
     vertices_.clear();
@@ -54,21 +53,27 @@ void CSceneTerrain::Request(double lon, double lat, double mpp, int width, int h
         return;
     // Seed a new LOD from the previous height grid, never from temporary zero samples.
     const auto previous=vertices_;
-    const double oldWest=west_,oldSouth=south_,oldCell=cell_;
+    const double oldWest = west_;
+    const double oldSouth = south_;
+    const double oldCell = cell_;
     auto previousHeight=[&](double lon,double lat)
     {
         if(previous.empty()||oldCell<=0)
             return 0.;
         const double fx=std::clamp((lon-oldWest)/oldCell,0.,double(Divisions));
         const double fy=std::clamp((lat-oldSouth)/oldCell,0.,double(Divisions));
-        const int x=std::min(Divisions-1,int(fx)),y=std::min(Divisions-1,int(fy));
-        const double u=fx-x,v=fy-y;const size_t a=y*(Divisions+1)+x;
+        const int x = std::min(Divisions - 1, int(fx));
+        const int y = std::min(Divisions - 1, int(fy));
+        const double u = fx - x;
+        const double v = fy - y;
+        const size_t a=y*(Divisions+1)+x;
         return (1-v)*((1-u)*previous[a].height+u*previous[a+1].height)+
             v*((1-u)*previous[a+Divisions+1].height+u*previous[a+Divisions+2].height);
     };
     cell_ = step;
     west_ = west; south_ = south;
-    east_ = west + step * Divisions; north_ = south + step * Divisions;
+    east_ = west + step * Divisions; 
+    north_ = south + step * Divisions;
     vertices_.clear();
     vertices_.reserve((Divisions + 1) * (Divisions + 1));
     for (int y = 0; y <= Divisions; ++y)
@@ -115,17 +120,21 @@ void CSceneTerrain::Prepare(CSceneGround& ground,double exaggeration)
     }
     else 
         displayLift_=std::max(requestedLift,displayLift_+(requestedLift-displayLift_)*blend);
+
     const double lift=displayLift_;
     for(int y=0;y<=surfaceDivisions_;++y)
         for(int x=0;x<=surfaceDivisions_;++x)
         {
-            const int bx=std::min(Divisions-1,x/subdivisions),by=std::min(Divisions-1,y/subdivisions);
-            const double u=double(x-bx*subdivisions)/subdivisions,v=double(y-by*subdivisions)/subdivisions;
+            const int bx = std::min(Divisions - 1, x / subdivisions);
+            const int by = std::min(Divisions - 1, y / subdivisions);
+            const double u = double(x - bx * subdivisions) / subdivisions;
+            const double v = double(y - by * subdivisions) / subdivisions;
             const size_t i=by*(Divisions+1)+bx;
             const auto &a=vertices_[i],&b=vertices_[i+1],&c=vertices_[i+Divisions+1],&d=vertices_[i+Divisions+2];
             const double h=(1-v)*((1-u)*a.height+u*b.height)+v*((1-u)*c.height+u*d.height);
-            const bool known=a.valid&&b.valid&&c.valid&&d.valid;
-            const double lon=west_+x*surfaceStep_,lat=south_+y*surfaceStep_;
+            const bool known=a.valid && b.valid && c.valid && d.valid;
+            const double lon = west_ + x * surfaceStep_;
+            const double lat = south_ + y * surfaceStep_;
             const double snow=std::clamp((h-1800.)/2500.,0.,1.);
             // Both imagery and terrain use these exact Cartesian vertices for the whole frame.
             // Reference-surface fallback does not create a valid elevation measurement.
@@ -166,7 +175,9 @@ void CSceneTerrain::Draw(bool visible)
     for(int y=0;y<surfaceDivisions_;++y)
         for(int x=0;x<surfaceDivisions_;++x)
         {
-            const size_t a=y*(surfaceDivisions_+1)+x,b=a+1,c=a+surfaceDivisions_+1;
+            const size_t a = y * (surfaceDivisions_ + 1) + x;
+            const size_t b = a + 1;
+            const size_t c = a + surfaceDivisions_ + 1;
             triangle(a,b,c);
             triangle(b,c+1,c);
         }
@@ -177,7 +188,7 @@ void CSceneTerrain::Draw(bool visible)
 
 void CSceneTerrain::DrawTexture(unsigned texture,double west,double south,double east,double north,bool mercator)const
 {
-    if(surface_.empty()||east<=west||north<=south)
+    if(surface_.empty() || east<=west || north<=south)
         return;
     // Longitude may be unwrapped in the surface grid at the date line.
     const double shift=360*std::round(((west_+east_)-(west+east))/720.);
@@ -197,7 +208,8 @@ void CSceneTerrain::DrawTexture(unsigned texture,double west,double south,double
     glPolygonOffset(-1.f,-1.f);
     glPushMatrix();
     GLdouble view[16];
-    glGetDoublev(GL_MODELVIEW_MATRIX,view);view[12]=view[13]=view[14]=0;
+    glGetDoublev(GL_MODELVIEW_MATRIX,view);
+    view[12]=view[13]=view[14]=0;
     glLoadMatrixd(view);
     glBegin(GL_TRIANGLES);
     auto triangle=[&](size_t ia,size_t ib,size_t ic)
@@ -219,11 +231,13 @@ void CSceneTerrain::DrawTexture(unsigned texture,double west,double south,double
                 const auto& a=polygon[i];
                 const auto& b=polygon[(i+1)%count];
                 const double da=distance(a),db=distance(b);
-                if(da>=0)next[n++]=a;
+                if(da>=0)
+                    next[n++]=a;
                 if((da>=0)!=(db>=0))
                 {
                     const double t=da/(da-db);
-                    auto p=a;p.longitude+=t*(b.longitude-a.longitude);
+                    auto p=a;
+                    p.longitude+=t*(b.longitude-a.longitude);
                     p.latitude+=t*(b.latitude-a.latitude);
                     p.position=a.position+(b.position-a.position)*t;
                     next[n++]=p;
@@ -244,33 +258,44 @@ void CSceneTerrain::DrawTexture(unsigned texture,double west,double south,double
     for(int y=y0;y<y1;++y)
         for(int x=x0;x<x1;++x)
         {
-            const size_t a=y*(surfaceDivisions_+1)+x,b=a+1,c=a+surfaceDivisions_+1;
+            const size_t a = y * (surfaceDivisions_ + 1) + x;
+            const size_t b = a + 1;
+            const size_t c = a + surfaceDivisions_ + 1;
             triangle(a,b,c);
-            triangle(b,c+1,c);
+            triangle(b, c+1, c);
         }
     glEnd();
     glPopMatrix();
     glPopAttrib();
 }
 
-unsigned CSceneTerrain::ValidSamples()const{return valid_;}
+unsigned CSceneTerrain::ValidSamples()const
+{
+    return valid_;
+}
 
 // Read the prepared visible surface, including display exaggeration and mesh lift.
 // Conservative mode samples a small camera footprint without cell-wise height jumps.
 bool CSceneTerrain::SurfaceHeight(double lon,double lat,double& metres,bool conservative)const
 {
-    if(surface_.empty()||surfaceStep_<=0)
+    if(surface_.empty() || surfaceStep_<=0)
         return false;
     lon+=360*std::round(((west_+east_)*.5-lon)/360.);
-    const double fx=(lon-west_)/surfaceStep_,fy=(lat-south_)/surfaceStep_;
-    if(fx<0||fy<0||fx>surfaceDivisions_||fy>surfaceDivisions_)
+    const double fx = (lon - west_) / surfaceStep_;
+    const double fy = (lat - south_) / surfaceStep_;
+    if(fx<0 || fy<0 || fx>surfaceDivisions_ || fy>surfaceDivisions_)
         return false;
-    const int x=std::min(surfaceDivisions_-1,int(fx)),y=std::min(surfaceDivisions_-1,int(fy));
-    const double u=fx-x,v=fy-y;
-    const size_t a=y*(surfaceDivisions_+1)+x,b=a+1,c=a+surfaceDivisions_+1,d=c+1;
+    const int x = std::min(surfaceDivisions_ - 1, int(fx));
+    const int y = std::min(surfaceDivisions_ - 1, int(fy));
+    const double u = fx - x;
+    const double v = fy - y;
+    const size_t a = y * (surfaceDivisions_ + 1) + x, b = a + 1;
+    const size_t c = a + surfaceDivisions_ + 1;
+    const size_t d = c + 1;
     if(conservative)
     {
-        const double dy=2./111319.49,dx=dy/std::max(.05,std::cos(lat*geo::Pi/180.));
+        const double dy = 2. / 111319.49;
+        const double dx = dy / std::max(.05, std::cos(lat * geo::Pi / 180.));
         bool found=false;double highest=-1e30;
         for(int oy=-1;oy<=1;++oy)
             for(int ox=-1;ox<=1;++ox)
@@ -363,11 +388,14 @@ void CSceneTerrain::DrawPolygon(const std::vector<geo::Vec3>& longitudeLatitude)
     glBegin(GL_TRIANGLES);
     auto triangle=[&](size_t ia,size_t ib,size_t ic)
     {
-        SurfaceVertex polygon[12],next[12];int count=3;
-        polygon[0]=surface_[ia];polygon[1]=surface_[ib];polygon[2]=surface_[ic];
+        SurfaceVertex polygon[12],next[12];
+        int count=3;
+        polygon[0]=surface_[ia];
+        polygon[1]=surface_[ib];
+        polygon[2]=surface_[ic];
         // Clip texture bounds in geographic coordinates, interpolating Cartesian positions
         // on the existing triangle instead of reprojecting onto another curved mesh.
-        for(size_t edge=0;edge<boundary.size()&&count;++edge)
+        for(size_t edge=0; edge<boundary.size()&& count; ++edge)
         {
             const auto& a=boundary[edge];const auto& b=boundary[(edge+1)%boundary.size()];
             const auto distance=[&](const SurfaceVertex& p){return orientation*((b.x-a.x)*(p.latitude-a.y)-(b.y-a.y)*(p.longitude-a.x));};

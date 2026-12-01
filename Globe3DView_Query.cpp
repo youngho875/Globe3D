@@ -25,7 +25,7 @@ void CGlobe3DView::StartMapQuery(GlobeCoordinate point,const std::string& text)
 
 void CGlobe3DView::PollMapQuery()
 {
-    if(!query_.valid()||query_.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready)
+    if(!query_.valid() || query_.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready)
         return;
     try
     {

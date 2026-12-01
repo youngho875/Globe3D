@@ -47,7 +47,7 @@ std::string WmsInfo(const CPLJSONObject& source,GlobeCoordinate point,double del
         (v13?"&CRS=EPSG:4326&I=50&J=50":"&SRS=EPSG:4326&X=50&Y=50");
     auto response=CPLHTTPFetch(url.c_str(),nullptr);
     std::string text;
-    if(response&&response->nStatus==0&&response->pabyData)
+    if(response && response->nStatus==0 && response->pabyData)
         text.assign((char*)response->pabyData,response->nDataLen);
     if(response)
         CPLHTTPDestroyResult(response);
@@ -73,10 +73,10 @@ GlobeQueryResult QueryGlobeFeatures(std::vector<GlobeLayerEntry> layers,GlobeCoo
             continue;
         auto source=item.source;
         auto type=item.type;
-        if(type=="WMS"||type=="WMTS")
+        if(type=="WMS" || type=="WMTS")
         {
             auto identify=source.GetString("identifyType");
-            if(type=="WMS"&&identify.empty())
+            if(type=="WMS" && identify.empty())
                 identify="WMS";
             if(identify=="WMS")
             {
@@ -152,7 +152,7 @@ GlobeQueryResult QueryGlobeFeatures(std::vector<GlobeLayerEntry> layers,GlobeCoo
                 if(!layer)
                     continue;
                 const auto name=source.GetString("layer");
-                if(dataset->GetLayerCount()>1&&!name.empty()&&name!=layer->GetName())
+                if(dataset->GetLayerCount()>1 && !name.empty() && name!=layer->GetName())
                     continue;
                 OGRSpatialReference native(target);
                 if(layer->GetSpatialRef())
@@ -160,7 +160,7 @@ GlobeQueryResult QueryGlobeFeatures(std::vector<GlobeLayerEntry> layers,GlobeCoo
                 native.SetAxisMappingStrategy(OAMS_TRADITIONAL_GIS_ORDER);
                 Transform from(OGRCreateCoordinateTransformation(&target,&native),OCTDestroyCoordinateTransformation);
                 Transform to(OGRCreateCoordinateTransformation(&native,&target),OCTDestroyCoordinateTransformation);
-                if(!from||!to)
+                if(!from || !to)
                     continue;
                 double xs[4]={point.longitude-delta,point.longitude+delta,point.longitude-delta,point.longitude+delta};
                 double ys[4]={point.latitude-delta,point.latitude-delta,point.latitude+delta,point.latitude+delta};
@@ -168,14 +168,14 @@ GlobeQueryResult QueryGlobeFeatures(std::vector<GlobeLayerEntry> layers,GlobeCoo
                     continue;
                 layer->SetSpatialFilterRect(*std::min_element(xs,xs+4),*std::min_element(ys,ys+4),*std::max_element(xs,xs+4),*std::max_element(ys,ys+4));
                 layer->ResetReading();
-                while(!cancel->load()&&result.features.size()<100)
+                while(!cancel->load() && result.features.size()<100)
                 {
                     auto raw=layer->GetNextFeature();
                     if(!raw)
                         break;
                     std::unique_ptr<OGRFeature,decltype(&OGRFeature::DestroyFeature)> feature(raw,OGRFeature::DestroyFeature);
-                    if(!feature->GetGeometryRef()
-                        )continue;
+                    if(!feature->GetGeometryRef())
+                        continue;
                     std::unique_ptr<OGRGeometry> geometry(feature->GetGeometryRef()->clone());
                     if(geometry->transform(to.get())!=OGRERR_NONE)
                         continue;

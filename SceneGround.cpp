@@ -16,7 +16,12 @@ class CSceneGround::Impl
 {
 public:
     using Key = std::pair<long long, long long>;
-    struct Request { Key key; unsigned generation; };
+    struct Request 
+    {
+        Key key;
+        unsigned generation; 
+    };
+
     std::mutex mutex;
     std::condition_variable ready;
     std::map<Key, double> cache;
@@ -70,7 +75,8 @@ public:
 
         int (*getStatus)(void*, SourceStatus*) = nullptr;
         unsigned opened = ~0u;
-        auto close = [&] {
+        auto close = [&] 
+        {
             if (handle && destroy) 
                 destroy(handle);
             handle = nullptr;
@@ -90,7 +96,8 @@ public:
                 job = queue.front(); 
                 queue.pop_front();
                 path = source; 
-                library = dllPath; type = kind;
+                library = dllPath;
+                type = kind;
             }
             if (job.generation != generation) 
                 continue;

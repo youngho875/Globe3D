@@ -124,7 +124,7 @@ void CGlobeWorkspace::AddSymbol(const CPLJSONObject& symbol,GlobeCoordinate poin
 
 void CGlobeWorkspace::ReplaceSymbol(size_t index,const CPLJSONObject& symbol)
 {
-    if(index>=objects_.size()||objects_[index].GetString("kind")!="military")
+    if(index>=objects_.size() || objects_[index].GetString("kind")!="military")
         return;
     BeginChange();
     objects_[index]=Clone(symbol);
@@ -139,10 +139,10 @@ void CGlobeWorkspace::Select(const std::vector<size_t>& indices,bool toggle)
     {
         if(index>=objects_.size())
             continue;
-        const bool remove=toggle&&selected_.count(index);
+        const bool remove=toggle && selected_.count(index);
         const int group=objects_[index].GetInteger("group");
         for(size_t i=0;i<objects_.size();++i)
-            if(i==index||(group>0&&objects_[i].GetInteger("group")==group))
+            if(i==index || (group>0 && objects_[i].GetInteger("group")==group))
             {
                 if(remove)
                     selected_.erase(i);
@@ -154,7 +154,11 @@ void CGlobeWorkspace::Select(const std::vector<size_t>& indices,bool toggle)
 
 void CGlobeWorkspace::MoveSelection(double dx,double dy)
 {
-    auto move=[&](const CPLJSONObject& point){auto p=point.ToArray();return Pair({std::remainder(p[0].ToDouble()+dx,360.),std::clamp(p[1].ToDouble()+dy,-89.999,89.999)});};
+    auto move=[&](const CPLJSONObject& point)
+    {
+        auto p=point.ToArray();
+        return Pair({std::remainder(p[0].ToDouble()+dx,360.),std::clamp(p[1].ToDouble()+dy,-89.999,89.999)});
+    };
     for(size_t index:selected_)
     {
         auto& o=objects_[index];
@@ -173,7 +177,7 @@ void CGlobeWorkspace::MoveSelection(double dx,double dy)
 void CGlobeWorkspace::DeleteSelection()
 {
     BeginChange();
-    for(auto it=selected_.rbegin();it!=selected_.rend();++it)
+    for(auto it=selected_.rbegin(); it!=selected_.rend(); ++it)
         objects_.erase(objects_.begin()+*it);
     selected_.clear();
     EndChange();
@@ -181,7 +185,7 @@ void CGlobeWorkspace::DeleteSelection()
 
 void CGlobeWorkspace::GroupSelection(bool ungroup)
 {
-    if(selected_.empty()||(!ungroup&&selected_.size()<2))
+    if(selected_.empty() || (!ungroup&&selected_.size()<2))
         return;
     BeginChange();
     const int group=ungroup?0:nextGroup_++;
@@ -201,9 +205,10 @@ void CGlobeWorkspace::Copy()
 void CGlobeWorkspace::Paste()
 {
     CPLJSONDocument doc;
-    if(clipboard_.empty()||!doc.LoadMemory(clipboard_))
+    if(clipboard_.empty() || !doc.LoadMemory(clipboard_))
         return;
-    BeginChange();selected_.clear();
+    BeginChange();
+    selected_.clear();
     for(auto object:doc.GetRoot().ToArray())
     {
         auto next=Clone(object);
@@ -211,7 +216,8 @@ void CGlobeWorkspace::Paste()
         objects_.push_back(next);
         selected_.insert(objects_.size()-1);
     }
-    MoveSelection(.001,.001);EndChange();
+    MoveSelection(.001,.001);
+    EndChange();
 }
 
 void CGlobeWorkspace::Undo()
@@ -305,7 +311,8 @@ void CGlobeWorkspace::Save(const std::wstring& filename)const
     CPLSetXMLValue(root.get(),"#version","1");
     CPLSetXMLValue(root.get(),"#coordinates","WGS84");
     CPLSetXMLValue(root.get(),"State",State().c_str());
-    const auto path=std::filesystem::path(filename),temp=std::filesystem::path(filename+L".tmp");
+    const auto path = std::filesystem::path(filename);
+    const auto temp = std::filesystem::path(filename + L".tmp");
     if(!CPLSerializeXMLTreeToFile(root.get(),temp.u8string().c_str()))
         throw std::runtime_error("Cannot save workspace XML");
     if(!MoveFileExW(temp.c_str(),path.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH))
@@ -316,7 +323,7 @@ void CGlobeWorkspace::Load(const std::wstring& filename)
 {
     std::unique_ptr<CPLXMLNode,decltype(&CPLDestroyXMLNode)> doc(CPLParseXMLFile(std::filesystem::path(filename).u8string().c_str()),CPLDestroyXMLNode);
     auto root=doc.get();
-    while(root&&(root->eType!=CXT_Element||std::string(root->pszValue)!="GlobeWorkspace"))
+    while(root && (root->eType!=CXT_Element || std::string(root->pszValue)!="GlobeWorkspace"))
         root=root->psNext;
     if(!root||std::string(CPLGetXMLValue(root,"version",""))!="1")
         throw std::runtime_error("Unsupported GlobeWorkspace XML");

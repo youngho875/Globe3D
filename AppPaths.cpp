@@ -14,10 +14,12 @@ std::string Slashes(std::string value)
     std::replace(value.begin(), value.end(), '\\', '/');
     return value;
 }
+
 bool IsUrl(const std::string &value)
 {
     return value.find("://") != std::string::npos || value.rfind("/vsi", 0) == 0;
 }
+
 std::string Absolute(const std::string &value, const std::string &base)
 {
     if (value.empty() || IsUrl(value))
@@ -27,6 +29,7 @@ std::string Absolute(const std::string &value, const std::string &base)
         path = std::filesystem::u8path(base) / path;
     return path.lexically_normal().generic_u8string();
 }
+
 bool Prefix(const std::string &value, const std::string &prefix)
 {
     if (value.size() < prefix.size())
@@ -37,6 +40,7 @@ bool Prefix(const std::string &value, const std::string &prefix)
     return value.size() == prefix.size() || value[prefix.size()] == '/';
 }
 } // namespace
+
 CAppPaths::CAppPaths(const std::string &name, const std::string &executable)
     : file(name), executableDirectory(Slashes(executable))
 {
@@ -117,6 +121,7 @@ CAppPaths::CAppPaths(const std::string &name, const std::string &executable)
     for (const auto &mount : mounts)
         Expand(mount.second, 0);
 }
+
 std::string CAppPaths::Expand(const std::string &input, unsigned depth) const
 {
     if (depth > 16)
@@ -148,6 +153,7 @@ std::string CAppPaths::Expand(const std::string &input, unsigned depth) const
     }
     return value;
 }
+
 std::string CAppPaths::Get(const std::string &key) const
 {
     auto found = values.find(key);
@@ -155,6 +161,7 @@ std::string CAppPaths::Get(const std::string &key) const
         throw std::runtime_error("Unknown path key: " + key);
     return Absolute(Expand(found->second, 0), executableDirectory);
 }
+
 std::string CAppPaths::Resolve(const std::string &input) const
 {
     if (input.empty())
@@ -170,6 +177,7 @@ std::string CAppPaths::Resolve(const std::string &input) const
     // Keep ordinary XML-relative paths relative to their own XML file.
     return input.find("${") != std::string::npos ? Absolute(value, executableDirectory) : value;
 }
+
 std::string CAppPaths::Reference(const std::string &input) const
 {
     if (input.empty() || IsUrl(input) || input.find("${") != std::string::npos)
@@ -188,10 +196,12 @@ std::string CAppPaths::Reference(const std::string &input) const
     }
     return bestKey.empty() ? input : "${" + bestKey + "}" + normalized.substr(bestPath.size());
 }
+
 const std::string &CAppPaths::File() const
 {
     return file;
 }
+
 CAppPaths &AppPaths()
 {
     static CAppPaths paths = []() {
@@ -217,19 +227,23 @@ CAppPaths &AppPaths()
     }();
     return paths;
 }
+
 std::string AppPath(const char *key)
 {
     return AppPaths().Get(key);
 }
+
 std::wstring AppPathWide(const char *key)
 {
     auto value = AppPath(key);
     return std::wstring(CA2W(value.c_str(), CP_UTF8));
 }
+
 CString AppPathText(const char *key)
 {
     return CString(AppPathWide(key).c_str());
 }
+
 std::string ResolveAppPath(const std::string &value)
 {
     return AppPaths().Resolve(value);

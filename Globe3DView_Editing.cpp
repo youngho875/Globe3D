@@ -34,7 +34,8 @@ CRect CGlobe3DView::ObjectBounds(const CPLJSONObject& object)const
     CRect bounds;bool first=true;
     auto add=[&](const CPLJSONObject& point)
     {
-        auto pair=point.ToArray();if(pair.Size()!=2)
+        auto pair=point.ToArray();
+        if(pair.Size()!=2)
             return;
         double x=0,y=0;
         double height=0;
@@ -114,7 +115,7 @@ bool CGlobe3DView::EditMouseDown(UINT flags,CPoint pixel)
         }
     if(hit>=0)
     {
-        if((flags&MK_CONTROL)||!workspace_.Selected(hit))
+        if((flags&MK_CONTROL) || !workspace_.Selected(hit))
             workspace_.Select({(size_t)hit},(flags&MK_CONTROL)!=0);
         workspace_.BeginChange();
     }
@@ -168,7 +169,8 @@ bool CGlobe3DView::EditMouseUp(UINT flags,CPoint pixel)
     if(editorBox_)
     {
         CRect box(editorStart_,pixel);
-        box.NormalizeRect();std::vector<size_t> selected;
+        box.NormalizeRect();
+        std::vector<size_t> selected;
         const auto& objects=workspace_.Objects();
         for(size_t i=0;i<objects.size();++i)
         {
@@ -184,7 +186,8 @@ bool CGlobe3DView::EditMouseUp(UINT flags,CPoint pixel)
         workspace_.AddShape(editorTool_,draft_);
         draft_.clear();
     }
-    else workspace_.EndChange();
+    else 
+        workspace_.EndChange();
     ApplyStandalone(false);
     return true;
 }
@@ -196,7 +199,7 @@ void CGlobe3DView::FinishEditorShape()
         FinishAnalysis();
         return;
     }
-    if((editorTool_==19&&draft_.size()>=2)||(editorTool_==20&&draft_.size()>=3))
+    if((editorTool_==19 && draft_.size()>=2) || (editorTool_==20 && draft_.size()>=3))
         workspace_.AddShape(editorTool_,draft_);
     draft_.clear();
     ApplyStandalone(false);
@@ -221,6 +224,7 @@ void CGlobe3DView::DrawEditor()
 {
     if(!standalone_)
         return;
+
     glPushAttrib(GL_ENABLE_BIT|GL_CURRENT_BIT|GL_LINE_BIT|GL_DEPTH_BUFFER_BIT);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_TEXTURE_2D);

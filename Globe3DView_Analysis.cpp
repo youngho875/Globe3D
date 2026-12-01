@@ -21,7 +21,8 @@ void CGlobe3DView::AnalysisClick(GlobeCoordinate point)
     if(analysisTool_==4)
     {
         const auto source=AnalysisSource();
-        const double range=analysisRange_,height=observerHeight_;
+        const double range = analysisRange_;
+        const double height = observerHeight_;
         const auto cancel=analysisCancel_;
         analysisJobs_.push_back({4,std::async(std::launch::async,[=]{return CGlobeAnalysis::Viewshed(point,range,height,source,cancel);}),cancel});
         if(auto frame=DYNAMIC_DOWNCAST(CMainFrame,GetParentFrame()))
@@ -53,11 +54,11 @@ void CGlobe3DView::AnalysisClick(GlobeCoordinate point)
 void CGlobe3DView::FinishAnalysis()
 {
     const int mode=analysisTool_;
-    if(mode<1||mode>3)
+    if(mode<1 || mode>3)
         return;
-    if((mode==1||mode==3)&&draft_.size()<2)
+    if((mode==1 || mode==3) && draft_.size()<2)
         return;
-    if(mode==2&&draft_.size()<3)
+    if(mode==2 && draft_.size()<3)
         return;
     if(mode==3)
     {
@@ -69,7 +70,7 @@ void CGlobe3DView::FinishAnalysis()
         analysisJobs_.push_back({3,std::async(std::launch::async,[=]{return CGlobeAnalysis::Profile(points,source,cancel);}),cancel});
     }
     workspace_.AddShape(mode==2?20:19,draft_,true);
-    if(mode==1||mode==2)
+    if(mode==1 || mode==2)
     {
         double value=0;
         if(mode==2)
@@ -81,7 +82,8 @@ void CGlobe3DView::FinishAnalysis()
         label<<std::fixed<<std::setprecision(2);
         if(mode==1)
             label<<value/1000<<" km";
-        else label<<value/1000000<<" km2";
+        else 
+            label<<value/1000000<<" km2";
         workspace_.AnnotateSelection(label.str());
         if(auto frame=DYNAMIC_DOWNCAST(CMainFrame,GetParentFrame()))
             frame->WriteOutput(CString(CA2W(label.str().c_str(),CP_UTF8)));

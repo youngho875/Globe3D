@@ -36,7 +36,8 @@ std::string Escape(const std::string& s)
 using Xml=std::unique_ptr<CPLXMLNode,decltype(&CPLDestroyXMLNode)>;
 Xml ReadXml(const std::filesystem::path& path)
 {
-    std::ifstream input(path,std::ios::binary);std::string text((std::istreambuf_iterator<char>(input)),{});
+    std::ifstream input(path,std::ios::binary);
+    std::string text((std::istreambuf_iterator<char>(input)),{});
     if(Lower(text.substr(0,160)).find("euc-kr")!=std::string::npos)
     {
         const int n=MultiByteToWideChar(949,0,text.data(),(int)text.size(),nullptr,0);
@@ -75,11 +76,12 @@ void FindLayers(CPLXMLNode* node,std::map<std::string,CPLXMLNode*>& result)
 void AddGlobeNativeShapes(std::vector<GlobeLayerEntry>& layers)
 {
     const auto root=std::filesystem::u8path(AppPath("ShapeRoot"));
-    std::map<std::string,ShapeGroup> groups;std::error_code error;
+    std::map<std::string,ShapeGroup> groups;
+    std::error_code error;
     for(auto it=std::filesystem::recursive_directory_iterator(root,std::filesystem::directory_options::skip_permission_denied,error);
         !error&&it!=std::filesystem::recursive_directory_iterator();it.increment(error))
     {
-        if(!it->is_regular_file(error)||Lower(it->path().extension().u8string())!=".shp")
+        if(!it->is_regular_file(error) || Lower(it->path().extension().u8string())!=".shp")
             continue;
         ShapeGroup group;group.code=Lower(it->path().stem().u8string());
         for(const auto& part:it->path().parent_path())

@@ -106,9 +106,9 @@ void CGlobe3DView::SetSyncBaseVisible(unsigned index,bool visible)
         return;
     if(index==2)
     {
-        if(visible&&!texture_)
+        if(visible && !texture_)
             LoadTexture(group.path,false);
-        textureEnabled_=visible&&texture_!=0;
+        textureEnabled_=visible && texture_!=0;
         group.visible=textureEnabled_;
         return;
     }
@@ -147,7 +147,8 @@ void CGlobe3DView::SetSyncBaseVisible(unsigned index,bool visible)
 
 void CGlobe3DView::ShowSyncBaseMapMenu(CPoint point)
 {
-    CMenu menu;menu.CreatePopupMenu();
+    CMenu menu;
+    menu.CreatePopupMenu();
     const auto state=CaptureSyncState();
     const wchar_t* names[]={L"소축척 지도",L"세계지도",L"Natural Earth 영상"};
     for(unsigned i=0;i<3;++i)
@@ -176,7 +177,7 @@ void CGlobe3DView::ShowSyncBaseMapMenu(CPoint point)
         scene_.ReloadModels();
     else if(command==61008)
         GoToFirstModel();
-    if(command>=61001&&command<=61003)
+    if(command>=61001 && command<=61003)
     {
         const unsigned index=command-61001;
         SetSyncBaseVisible(index,(state.visibleLayers&(1u<<index))==0);

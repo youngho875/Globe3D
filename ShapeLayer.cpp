@@ -177,12 +177,9 @@ void ShapeLayer::CheckCoordinate(double lon, double lat)
     }
 }
 
-geo::Vec3 ShapeLayer::ToPosition(
-    double lon,
-    double lat)
+geo::Vec3 ShapeLayer::ToPosition(double lon, double lat)
 {
     CheckCoordinate(lon, lat);
-
     return geo::position(lon, lat, DisplayHeightM);
 }
 
@@ -195,12 +192,10 @@ void ShapeLayer::AppendLine(const OGRLineString* line, std::vector<Primitive>& o
     primitive.type = PrimitiveType::Line;
 
     primitive.vertices.push_back(ToPosition(line->getX(0), line->getY(0)));
-
     for (int i = 1; i < line->getNumPoints(); ++i)
     {
         const double lon0 = line->getX(i - 1);
         const double lat0 = line->getY(i - 1);
-
         const double lon1 = line->getX(i);
         const double lat1 = line->getY(i);
 
@@ -208,21 +203,17 @@ void ShapeLayer::AppendLine(const OGRLineString* line, std::vector<Primitive>& o
         CheckCoordinate(lon1, lat1);
 
         const double dLon = std::remainder(lon1 - lon0, 360.0);
-
         const double dLat = lat1 - lat0;
 
         // Windows의 max 매크로와 충돌하지 않도록
         // (std::max)(...) 형태 사용
         const int steps = (std::max)(1, static_cast<int>(std::ceil((std::max)( std::abs(dLon), std::abs(dLat)) / 0.05)));
-
         for (int k = 1; k <= steps; ++k)
         {
             const double t = static_cast<double>(k) / steps;
-
             primitive.vertices.push_back(ToPosition(lon0 + dLon * t, lat0 + dLat * t));
         }
     }
-
     output.push_back(std::move(primitive));
 }
 
@@ -239,30 +230,23 @@ void ShapeLayer::AppendGeometry(const OGRGeometry* geometry, std::vector<Primiti
 
         Primitive primitive;
         primitive.type = PrimitiveType::Point;
-
         primitive.vertices.push_back(ToPosition(point->getX(), point->getY()));
-
         output.push_back(std::move(primitive));
         break;
     }
-
     case wkbLineString:
         AppendLine(static_cast<const OGRLineString*>(geometry), output);
         break;
-
     case wkbPolygon:
     {
         const auto* polygon = static_cast<const OGRPolygon*>(geometry);
-
         AppendLine(polygon->getExteriorRing(), output);
-
         for (int i = 0; i < polygon->getNumInteriorRings(); ++i)
         {
             AppendLine(polygon->getInteriorRing(i), output);
         }
         break;
     }
-
     case wkbMultiPoint:
     case wkbMultiLineString:
     case wkbMultiPolygon:
@@ -276,7 +260,6 @@ void ShapeLayer::AppendGeometry(const OGRGeometry* geometry, std::vector<Primiti
         }
         break;
     }
-
     default:
         throw std::runtime_error("Unsupported geometry type");
     }

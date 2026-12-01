@@ -143,8 +143,7 @@ class Visibility
     bool Contains(Vector center, double radius) const
     {
         for (const auto &p : planes)
-            if (p[0] * center.x / 1000 + p[1] * center.y / 1000 + p[2] * center.z / 1000 + p[3] <
-                -radius / 1000)
+            if (p[0] * center.x / 1000 + p[1] * center.y / 1000 + p[2] * center.z / 1000 + p[3] < -radius / 1000)
                 return false;
         if (Dot(center, eye) < 6371000.0 * 6371000.0 - radius * (Length(eye) + 6371000.0))
             return false;
@@ -453,8 +452,8 @@ void CSceneModels::Draw(int, int height, CSceneGround &sharedGround)
             ++p.visibleCount;
         }
     }
-    std::function<bool(size_t, std::vector<size_t> &)> select = [&](size_t index,
-                                                                    std::vector<size_t> &selected) {
+    std::function<bool(size_t, std::vector<size_t> &)> select = [&](size_t index, std::vector<size_t> &selected) 
+    {
         const auto &tile = catalog.tiles[index];
         if (!view.Contains(tile.center, tile.radius))
             return true;
@@ -526,7 +525,8 @@ void CSceneModels::Draw(int, int height, CSceneGround &sharedGround)
         const auto &asset = p.gpu.at(group.first);
         if (std::any_of(asset.materials.begin(), asset.materials.end(),
                         [](const MA_Material &m) { return m.alphaMode == 2; }))
-            std::sort(group.second.begin(), group.second.end(), [&](const Matrix &a, const Matrix &b) {
+            std::sort(group.second.begin(), group.second.end(), [&](const Matrix &a, const Matrix &b) 
+            {
                 return view.Distance({a[12] * 1000, a[13] * 1000, a[14] * 1000}) >
                        view.Distance({b[12] * 1000, b[13] * 1000, b[14] * 1000});
             });
@@ -540,8 +540,7 @@ void CSceneModels::Draw(int, int height, CSceneGround &sharedGround)
     {
         auto oldest = p.gpu.end();
         for (auto it = p.gpu.begin(); it != p.gpu.end(); ++it)
-            if (it->second.used != p.frame &&
-                (oldest == p.gpu.end() || it->second.used < oldest->second.used))
+            if (it->second.used != p.frame && (oldest == p.gpu.end() || it->second.used < oldest->second.used))
                 oldest = it;
         if (oldest == p.gpu.end())
             break;
@@ -569,7 +568,8 @@ bool CSceneModels::FirstModelView(double& longitude, double& latitude, double& r
         longitude=model.longitude;
         latitude=model.latitude;
         rangeMetres=std::max(280.,model.radius*model.scale*8.);
-        if(!model.clamp)rangeMetres+=std::abs(model.height);
+        if(!model.clamp)
+            rangeMetres+=std::abs(model.height);
         return true;
     }
     if(!p.catalog->roots.empty())

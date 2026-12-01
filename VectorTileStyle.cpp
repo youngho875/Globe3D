@@ -93,8 +93,7 @@ Gdiplus::Color Color(const std::string &s, double opacity)
         g = (v >> 8) & 255;
         b = v & 255;
     }
-    return Gdiplus::Color((BYTE)(255 * (std::max)(0.0, (std::min)(1.0, opacity))), (BYTE)r, (BYTE)g,
-                          (BYTE)b);
+    return Gdiplus::Color((BYTE)(255 * (std::max)(0.0, (std::min)(1.0, opacity))), (BYTE)r, (BYTE)g, (BYTE)b);
 }
 
 std::string Expr(const CPLXMLNode *n, OGRFeature *f)
@@ -136,12 +135,14 @@ bool Filter(const CPLXMLNode *n, OGRFeature *f)
     }
     if (children.size() != 2)
         return false;
-    auto a = Expr(children[0], f), b = Expr(children[1], f);
+    auto a = Expr(children[0], f);
+    auto b = Expr(children[1], f);
     if (name == "PropertyIsEqualTo")
         return a == b || (std::isfinite(Num(a, NAN)) && Num(a, NAN) == Num(b, NAN));
     if (name == "PropertyIsNotEqualTo")
         return !(a == b || (std::isfinite(Num(a, NAN)) && Num(a, NAN) == Num(b, NAN)));
-    double x = Num(a, NAN), y = Num(b, NAN);
+    double x = Num(a, NAN);
+    double y = Num(b, NAN);
     if (name == "PropertyIsLessThan")
         return x < y;
     if (name == "PropertyIsLessThanOrEqualTo")
@@ -158,6 +159,7 @@ Gdiplus::Image *Style::Image(const CPLXMLNode *graphic)
     auto resource = Child(Child(graphic, "ExternalGraphic"), "OnlineResource");
     if (!resource)
         return nullptr;
+
     std::string href;
     for (auto a = resource->psChild; a; a = a->psNext)
         if (a->eType == CXT_Attribute && Tag(a->pszValue) == "href")
@@ -169,10 +171,8 @@ Gdiplus::Image *Style::Image(const CPLXMLNode *graphic)
         path = root + "/" + path;
     auto it = images.find(path);
     if (it == images.end())
-        it = images
-                 .emplace(path, std::unique_ptr<Gdiplus::Image>(
-                                    Gdiplus::Image::FromFile(Wide(path).c_str())))
-                 .first;
+        it = images.emplace(path, std::unique_ptr<Gdiplus::Image>(
+                            Gdiplus::Image::FromFile(Wide(path).c_str()))).first;
     return it->second && it->second->GetLastStatus() == Gdiplus::Ok ? it->second.get() : nullptr;
 }
 
@@ -180,8 +180,7 @@ void Style::Path(Gdiplus::GraphicsPath &path, OGRGeometry *geo, double w, double
                  double sy)
 {
     auto t = wkbFlatten(geo->getGeometryType());
-    if (t == wkbMultiPolygon || t == wkbMultiLineString || t == wkbMultiPoint ||
-        t == wkbGeometryCollection)
+    if (t == wkbMultiPolygon || t == wkbMultiLineString || t == wkbMultiPoint || t == wkbGeometryCollection)
     {
         auto col = geo->toGeometryCollection();
         for (int i = 0; i < col->getNumGeometries(); ++i)
@@ -274,9 +273,7 @@ bool Style::Draw(Gdiplus::Graphics &graphics, OGRFeature *feature, OGRGeometry *
                         }
                         else
                         {
-                            Gdiplus::SolidBrush brush(
-                                Color(Param(fill, "fill", "#2870be"),
-                                      Num(Param(fill, "fill-opacity", "1"), 1)));
+                            Gdiplus::SolidBrush brush(Color(Param(fill, "fill", "#2870be"), Num(Param(fill, "fill-opacity", "1"), 1)));
                             graphics.FillPath(&brush, &path);
                         }
                     }
@@ -284,8 +281,7 @@ bool Style::Draw(Gdiplus::Graphics &graphics, OGRFeature *feature, OGRGeometry *
                     {
                         auto width = (float)Num(Param(stroke, "stroke-width", "1"), 1);
                         Gdiplus::Pen pen(Color(Param(stroke, "stroke", "#2870be"),
-                                               Num(Param(stroke, "stroke-opacity", "1"), 1)),
-                                         width);
+                                               Num(Param(stroke, "stroke-opacity", "1"), 1)), width);
                         std::istringstream in(Param(stroke, "stroke-dasharray"));
                         std::vector<float> dash;
                         float d;
@@ -387,24 +383,22 @@ bool Style::Draw(Gdiplus::Graphics &graphics, OGRFeature *feature, OGRGeometry *
                 {
                     auto label = Child(symbol, "Label");
                     auto expression = Child(label, "PropertyName");
-                    auto text = expression ? feature->GetFieldAsString(Text(expression).c_str())
-                                           : Text(label);
+                    auto text = expression ? feature->GetFieldAsString(Text(expression).c_str()) : Text(label);
                     if (std::string(text).empty())
                         continue;
                     auto font = Child(symbol, "Font");
                     auto family = Wide(Param(font, "font-family", "Arial"));
                     Gdiplus::Font f(family.c_str(), (float)Num(Param(font, "font-size", "10"), 10),
                                     Gdiplus::FontStyleRegular, Gdiplus::UnitPixel);
-                    Gdiplus::SolidBrush brush(
-                        Color(Param(Child(symbol, "Fill"), "fill", "#000000")));
+                    Gdiplus::SolidBrush brush(Color(Param(Child(symbol, "Fill"), "fill", "#000000")));
+
                     OGREnvelope e;
                     geo->getEnvelope(&e);
                     auto value = Wide(text);
                     Gdiplus::PointF at((float)(((e.MinX + e.MaxX) / 2 - west) * sx),
                                        (float)((north - (e.MinY + e.MaxY) / 2) * sy));
                     auto placement = Child(Child(symbol, "LabelPlacement"), "PointPlacement");
-                    auto anchor = Child(placement, "AnchorPoint"),
-                         displacement = Child(placement, "Displacement");
+                    auto anchor = Child(placement, "AnchorPoint"), displacement = Child(placement, "Displacement");
                     Gdiplus::RectF bounds;
                     graphics.MeasureString(value.c_str(), (INT)value.size(), &f, at, &bounds);
                     at.X += (float)(Num(Value(displacement, "DisplacementX")) -

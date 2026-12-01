@@ -21,7 +21,7 @@ void CGlobe3DView::LoadStandalone(int mode)
 
 void CGlobe3DView::PollStandalone()
 {
-    if(!loadingCatalog_.valid()||loadingCatalog_.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready)
+    if(!loadingCatalog_.valid() || loadingCatalog_.wait_for(std::chrono::milliseconds(0))!=std::future_status::ready)
         return;
     try
     {
@@ -65,7 +65,7 @@ void CGlobe3DView::OnGlobeCommand(UINT id)
 {
     if(id>=ID_G3_PAN)
         standalone_=true;
-    if(id!=ID_G3_IDENTIFY&&id!=ID_G3_SEARCH&&id!=ID_G3_SEARCH_TEXT)
+    if(id!=ID_G3_IDENTIFY && id!=ID_G3_SEARCH && id!=ID_G3_SEARCH_TEXT)
         identifyMode_=false;
     if(id>=ID_G3_SELECT&&id<=ID_G3_SYMBOL)
     {
@@ -186,7 +186,7 @@ void CGlobe3DView::OnGlobeCommand(UINT id)
     case ID_G3_SYMBOL_EDIT:
         for(size_t i=0;i<workspace_.Objects().size();++i)
         {
-            if(!workspace_.Selected(i)||workspace_.Objects()[i].GetString("kind")!="military")
+            if(!workspace_.Selected(i) || workspace_.Objects()[i].GetString("kind")!="military")
                 continue;
             CPLJSONDocument copy;
             copy.LoadMemory(workspace_.Objects()[i].Format(CPLJSONObject::PrettyFormat::Plain));
@@ -242,7 +242,8 @@ void CGlobe3DView::OnGlobeCommand(UINT id)
             workspace_.SetStyle(id==ID_G3_TEXT_VALUE?"text":"font",std::string(CW2A(text,CP_UTF8)));
         ApplyStandalone();break;
     }
-    case ID_G3_SAVE:case ID_G3_OPEN:
+    case ID_G3_SAVE:
+    case ID_G3_OPEN:
     {
         CFileDialog dialog(id==ID_G3_OPEN,L"xml",L"globe-workspace.xml",
             id==ID_G3_OPEN?OFN_FILEMUSTEXIST:OFN_OVERWRITEPROMPT,L"Globe3D workspace (*.xml)|*.xml||",this);
@@ -324,7 +325,8 @@ void CGlobe3DView::OnGlobeCommand(UINT id)
     case ID_G3_SYNC_START:
         if(viewSync_.Start(CaptureSyncState()))
             standalone_=false;
-        else AfxMessageBox(L"동기화를 시작하지 못했습니다.");
+        else 
+            AfxMessageBox(L"동기화를 시작하지 못했습니다.");
         break;
     case ID_G3_SYNC_STOP:
         viewSync_.Stop();
@@ -345,10 +347,10 @@ void CGlobe3DView::OnUpdateGlobeCommand(CCmdUI* ui)
     switch(ui->m_nID)
     {
     case ID_G3_ANALYSIS_FINISH:
-        ui->Enable((analysisTool_==2&&draft_.size()>=3)||((analysisTool_==1||analysisTool_==3)&&draft_.size()>=2));
+        ui->Enable((analysisTool_==2 && draft_.size()>=3) || ((analysisTool_==1 || analysisTool_==3) && draft_.size()>=2));
         break;
     case ID_G3_ANALYSIS_CANCEL:
-        ui->Enable(analysisTool_!=0||!draft_.empty());
+        ui->Enable(analysisTool_!=0 || !draft_.empty());
         break;
     case ID_G3_DISTANCE:
     case ID_G3_AREA:

@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <cmath>
+
 namespace modelview
 {
 namespace
@@ -19,6 +20,7 @@ PROC Function(const char *name, const char *alternate = nullptr)
     return p;
 }
 } // namespace
+
 struct ModelGl::Api
 {
     void(APIENTRY *genBuffers)(GLsizei, GLuint *) = nullptr;
@@ -325,8 +327,7 @@ size_t ModelGl::Draw(const GpuModel &model, const std::vector<Matrix> &placement
         for (unsigned i = 0; i < 4; ++i)
         {
             a.enableAttribute(4 + i);
-            a.attributePointer(4 + i, 4, GL_FLOAT, GL_FALSE, 64,
-                               reinterpret_cast<const void *>(uintptr_t(i * 16)));
+            a.attributePointer(4 + i, 4, GL_FLOAT, GL_FALSE, 64, reinterpret_cast<const void *>(uintptr_t(i * 16)));
             a.divisor(4 + i, 1);
         }
     }

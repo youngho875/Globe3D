@@ -45,9 +45,12 @@ void CGlobeCatalog::Load(int mode)
         item.category = CPLGetXMLValue(node, "Category", "");
         item.scale = std::atof(CPLGetXMLValue(node, "Scale", "0"));
         item.visible = Boolean(CPLGetXMLValue(node, "visual", "true"), true);
-        item.source.Add("id", item.id); item.source.Add("name", item.name);
-        item.source.Add("type", item.type); item.source.Add("family", item.family);
-        item.source.Add("category", item.category); item.source.Add("scale", item.scale);
+        item.source.Add("id", item.id); 
+        item.source.Add("name", item.name);
+        item.source.Add("type", item.type); 
+        item.source.Add("family", item.family);
+        item.source.Add("category", item.category); 
+        item.source.Add("scale", item.scale);
         item.source.Add("visual", item.visible);
         for (const auto& field : std::vector<std::pair<const char*, const char*>>{
              {"Path","path"},{"Endpoint","endpoint"},{"LayerName","layer"},{"TileMatrixSet","matrix"},

@@ -67,7 +67,7 @@ void CGlobeLayersPane::Rebuild(const CGlobeCatalog& catalog)
             for(auto p=parent;p;p=tree_.GetParentItem(p))
                 tree_.SetCheck(p,TRUE);
     }
-    for(auto root=tree_.GetRootItem();root;root=tree_.GetNextSiblingItem(root))
+    for(auto root=tree_.GetRootItem(); root; root=tree_.GetNextSiblingItem(root))
         tree_.Expand(root,TVE_EXPAND);
     tree_.SetRedraw(TRUE);
     tree_.Invalidate();
