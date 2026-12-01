@@ -61,7 +61,9 @@ void CGlobe3DView::PollMapQuery()
 void CGlobe3DView::ShowQueryResult(size_t index,bool move)
 {
     if(index>=queryResults_.size())
-        return;const auto& feature=queryResults_[index];
+        return;
+    
+    const auto& feature=queryResults_[index];
     if(move)
     {
         StopNavigation();
@@ -79,5 +81,6 @@ void CGlobe3DView::ShowQueryResult(size_t index,bool move)
         point.Add("coordinates",coordinates);
         geometry=point.Format(CPLJSONObject::PrettyFormat::Plain);
     }
-    scene_.SetHighlight(geometry,queryWasSearch_?RGB(0,0,160):RGB(255,0,0));Invalidate(FALSE);
+    scene_.SetHighlight(geometry,queryWasSearch_?RGB(0,0,160):RGB(255,0,0));
+    Invalidate(FALSE);
 }

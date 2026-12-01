@@ -272,5 +272,8 @@ void CGlobeProfileDialog::DrawChart(CDC *dc, CRect rect,
 
 void CGlobeProfileDialog::CloseAll()
 {
-    const auto dialogs=openProfiles;for(auto dialog:dialogs)if(dialog->GetSafeHwnd())dialog->DestroyWindow();
+    const auto dialogs=openProfiles;
+    for(auto dialog:dialogs)
+        if(dialog->GetSafeHwnd())
+            dialog->DestroyWindow();
 }

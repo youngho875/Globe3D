@@ -4,6 +4,7 @@
 #include <vector>
 #include <ogr_srs_api.h>
 #include <cpl_conv.h>
+
 void ConfigureGlobeGdalThread()
 {
     wchar_t name[32768]={};

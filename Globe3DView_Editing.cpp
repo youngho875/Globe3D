@@ -90,7 +90,8 @@ bool CGlobe3DView::EditMouseDown(UINT flags,CPoint pixel)
     }
     if(editorTool_==19||editorTool_==20)
     {
-        draft_.push_back(point);Invalidate(FALSE);
+        draft_.push_back(point);
+        Invalidate(FALSE);
         return true;
     }
     editorStart_=pixel;
@@ -180,7 +181,8 @@ bool CGlobe3DView::EditMouseUp(UINT flags,CPoint pixel)
     }
     else if(editorTool_>0)
     {
-        workspace_.AddShape(editorTool_,draft_);draft_.clear();
+        workspace_.AddShape(editorTool_,draft_);
+        draft_.clear();
     }
     else workspace_.EndChange();
     ApplyStandalone(false);
@@ -246,7 +248,8 @@ void CGlobe3DView::DrawEditor()
     for(size_t i=0;i<objects.size();++i)
         if(workspace_.Selected(i))
         {
-            const auto bounds=ObjectBounds(objects[i]);rectangle(bounds);
+            const auto bounds=ObjectBounds(objects[i]);
+            rectangle(bounds);
 
         }
     if(editorBox_)
@@ -266,6 +269,7 @@ void CGlobe3DView::DrawEditor()
     glEnd();
     glPopMatrix();
     glMatrixMode(GL_PROJECTION);
-    glPopMatrix();glMatrixMode(GL_MODELVIEW);
+    glPopMatrix();
+    glMatrixMode(GL_MODELVIEW);
     glPopAttrib();
 }

@@ -15,6 +15,7 @@ GlobeHeightSource CGlobe3DView::AnalysisSource()const
     const auto root=doc.GetRoot();
     return {root.GetString("heightSource"),root.GetString("heightDll"),root.GetInteger("heightKind")};
 }
+
 void CGlobe3DView::AnalysisClick(GlobeCoordinate point)
 {
     if(analysisTool_==4)
@@ -48,6 +49,7 @@ void CGlobe3DView::AnalysisClick(GlobeCoordinate point)
         draft_.push_back(point);
     Invalidate(FALSE);
 }
+
 void CGlobe3DView::FinishAnalysis()
 {
     const int mode=analysisTool_;
@@ -110,10 +112,11 @@ void CGlobe3DView::PollAnalysis()
             if(!result.error.empty())
             {
                 if(auto frame=DYNAMIC_DOWNCAST(CMainFrame,GetParentFrame()))
-                    frame->WriteOutput(CString(CA2W(result.error.c_str(),CP_UTF8)));}
-                else if(it->mode==3)
-                    CGlobeProfileDialog::Open(result.profile,this);
-                else 
+                    frame->WriteOutput(CString(CA2W(result.error.c_str(),CP_UTF8)));
+            }
+            else if(it->mode==3)
+                CGlobeProfileDialog::Open(result.profile,this);
+            else 
                 scene_.AddViewshed(std::move(result));
         }
         catch(const std::exception& error)

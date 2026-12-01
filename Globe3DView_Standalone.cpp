@@ -11,9 +11,12 @@ void CGlobe3DView::LoadStandalone(int mode)
 {
     if(loadingCatalog_.valid())
         return;
-    loadingCatalog_=std::async(std::launch::async,[mode] {
-        CGlobeCatalog next;next.Load(mode);return next;
-    });
+    loadingCatalog_=std::async(std::launch::async,[mode] 
+        {
+            CGlobeCatalog next;
+            next.Load(mode);
+            return next;
+        });
 }
 
 void CGlobe3DView::PollStandalone()

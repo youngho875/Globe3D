@@ -13,7 +13,8 @@ bool SampleBatch(CSceneGround& ground,const std::vector<GlobeCoordinate>& points
                  const std::shared_ptr<std::atomic_bool>& cancel)
 {
     heights.assign(points.size(),std::numeric_limits<double>::quiet_NaN());
-    std::vector<bool> done(points.size(),false);size_t pending=points.size();
+    std::vector<bool> done(points.size(),false);
+    size_t pending=points.size();
     const auto deadline=GetTickCount64()+120000;
     while(pending&&!cancel->load()&&GetTickCount64()<deadline)
     {

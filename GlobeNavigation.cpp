@@ -39,6 +39,7 @@ bool Pick(const Camera &c, double x, double y, geo::Vec3 &point)
     point = f.eye + ray * t;
     return true;
 }
+
 bool Project(const Camera &c, geo::Vec3 point, double &x, double &y)
 {
     const auto f = MakeFrame(c);
@@ -51,6 +52,7 @@ bool Project(const Camera &c, geo::Vec3 point, double &x, double &y)
     y = c.height * .5 - geo::dot(delta, f.up) * scale;
     return std::isfinite(x) && std::isfinite(y);
 }
+
 bool KeepAnchor(Camera &c, geo::Vec3 anchor, double x, double y)
 {
     // Solve in screen space, so heading, tilt, latitude and window size all participate.
@@ -84,6 +86,7 @@ bool KeepAnchor(Camera &c, geo::Vec3 anchor, double x, double y)
     c = original;
     return false;
 }
+
 void Pan(Camera &c, double x0, double y0, double x1, double y1)
 {
     geo::Vec3 anchor;
@@ -100,6 +103,7 @@ void Pan(Camera &c, double x0, double y0, double x1, double y1)
         360.);
     c.latitude = std::clamp(c.latitude + north * step * 180 / (geo::Pi * geo::RadiusKm), -89.9, 89.9);
 }
+
 void Zoom(Camera &c, double factor, double x, double y)
 {
     geo::Vec3 anchor;

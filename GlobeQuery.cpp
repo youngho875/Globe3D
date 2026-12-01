@@ -18,7 +18,9 @@ using Dataset=std::unique_ptr<GDALDataset,decltype(&GDALClose)>;
 using Transform=std::unique_ptr<OGRCoordinateTransformation,decltype(&OCTDestroyCoordinateTransformation)>;
 std::string Encode(const std::string& text)
 {
-    auto p=CPLEscapeString(text.c_str(),-1,CPLES_URL);std::string result=p;CPLFree(p);
+    auto p=CPLEscapeString(text.c_str(),-1,CPLES_URL);
+    std::string result=p;
+    CPLFree(p);
     return result;
 }
 
